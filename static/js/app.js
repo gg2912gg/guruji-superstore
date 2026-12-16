@@ -14,6 +14,8 @@ const state = {
 };
 
 document.addEventListener("DOMContentLoaded", async () => {
+  syncStickyCategoryOffset();
+  window.addEventListener("resize", syncStickyCategoryOffset);
   await loadStoreSettings();
   await loadSocieties();
   await loadCategories();
@@ -24,6 +26,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   populateSavedUserDetails();
 });
 
+function syncStickyCategoryOffset() {
+  const header = document.querySelector(".store-header");
+  const catBar = document.querySelector(".category-bar-wrapper");
+  if (header && catBar) {
+    catBar.style.top = `${header.offsetHeight}px`;
+  }
+}
+
 // Load Settings
 async function loadStoreSettings() {
   try {
@@ -31,14 +41,21 @@ async function loadStoreSettings() {
     state.settings = await res.json();
     
     const statusEl = document.getElementById("store-status-badge");
+    const eta = state.settings.delivery_eta || "5-8m";
     if (statusEl) {
       if (state.settings.store_open === "1") {
-        statusEl.innerHTML = `<span class="live-beacon"></span> Open Now • 5-8m Society Delivery`;
+        statusEl.innerHTML = `<span class="live-beacon"></span> Open Now • ${eta}`;
         statusEl.style.color = "#4ade80";
       } else {
         statusEl.innerHTML = `<span style="display:inline-block;width:8px;height:8px;background:#ef4444;border-radius:50%;margin-right:4px;"></span> Store Closed`;
         statusEl.style.color = "#f87171";
       }
+    }
+
+    const waLink = document.getElementById("footer-wa-link");
+    if (waLink && state.settings.whatsapp_number) {
+      const cleanWa = state.settings.whatsapp_number.replace(/\D/g, "");
+      if (cleanWa) waLink.href = `https://wa.me/${cleanWa}`;
     }
   } catch (err) {
     console.error("Failed to load settings:", err);
@@ -50,6 +67,14 @@ async function loadSocieties() {
   try {
     const res = await fetch("/api/societies");
     state.societies = await res.json();
+
+    if (state.societies.length > 0) {
+      const validMatch = state.societies.find(s => s.name === state.selectedSociety);
+      if (!validMatch) {
+        state.selectedSociety = state.societies[0].name;
+        localStorage.setItem("gsm_society", state.selectedSociety);
+      }
+    }
     
     const selectEl = document.getElementById("checkout-society");
     if (selectEl) {
@@ -407,6 +432,11 @@ function renderCartModalItems() {
   if (!listEl) return;
   const { count, subtotal, savings } = getCartTotals();
 
+  const btnCheckout = document.getElementById("btn-proceed-checkout");
+  const warningEl = document.getElementById("cart-status-warning");
+  const isClosed = state.settings.store_open && state.settings.store_open !== "1";
+  const minOrderVal = parseFloat(state.settings.min_order_value || "0") || 0;
+
   if (count === 0) {
     listEl.innerHTML = `
       <div style="text-align: center; padding: 36px 0;">
@@ -415,8 +445,8 @@ function renderCartModalItems() {
         <p style="font-size: 12px; color: #64748b; margin-top: 4px;">Add your favorite items for 5-8 min flat delivery in Fortune Residency!</p>
       </div>
     `;
-    const btnCheckout = document.getElementById("btn-proceed-checkout");
     if (btnCheckout) btnCheckout.style.display = "none";
+    if (warningEl) warningEl.style.display = "none";
     const modalSummary = document.getElementById("cart-modal-summary");
     if (modalSummary) modalSummary.style.display = "none";
     const couponBox = document.getElementById("cart-coupon-box");
@@ -424,8 +454,32 @@ function renderCartModalItems() {
     return;
   }
 
-  const btnCheckout = document.getElementById("btn-proceed-checkout");
-  if (btnCheckout) btnCheckout.style.display = "flex";
+  if (btnCheckout) {
+    btnCheckout.style.display = "flex";
+    if (isClosed) {
+      btnCheckout.disabled = true;
+      btnCheckout.style.opacity = "0.55";
+      btnCheckout.style.cursor = "not-allowed";
+      if (warningEl) {
+        warningEl.style.display = "block";
+        warningEl.innerText = "⏰ Store is currently closed and not accepting orders right now.";
+      }
+    } else if (minOrderVal > 0 && subtotal < minOrderVal) {
+      const needed = Math.round((minOrderVal - subtotal) * 100) / 100;
+      btnCheckout.disabled = true;
+      btnCheckout.style.opacity = "0.55";
+      btnCheckout.style.cursor = "not-allowed";
+      if (warningEl) {
+        warningEl.style.display = "block";
+        warningEl.innerText = `🪙 Minimum order value is ₹${minOrderVal}. Add ₹${needed} more to proceed.`;
+      }
+    } else {
+      btnCheckout.disabled = false;
+      btnCheckout.style.opacity = "1";
+      btnCheckout.style.cursor = "pointer";
+      if (warningEl) warningEl.style.display = "none";
+    }
+  }
   const modalSummary = document.getElementById("cart-modal-summary");
   if (modalSummary) modalSummary.style.display = "block";
   const couponBox = document.getElementById("cart-coupon-box");
@@ -573,8 +627,22 @@ function updateBillDisplay() {
 
 // Checkout Modal
 function openCheckoutModal() {
+  const { count, subtotal } = getCartTotals();
+  if (count === 0) {
+    alert("Your cart is empty!");
+    return;
+  }
+  if (state.settings.store_open && state.settings.store_open !== "1") {
+    alert("Store is currently closed and not accepting new orders.");
+    return;
+  }
+  const minOrderVal = parseFloat(state.settings.min_order_value || "0") || 0;
+  if (minOrderVal > 0 && subtotal < minOrderVal) {
+    alert(`Minimum order value is ₹${minOrderVal}. Please add ₹${Math.round((minOrderVal - subtotal) * 100) / 100} more.`);
+    return;
+  }
+
   closeCartModal();
-  const { subtotal } = getCartTotals();
   const deliveryFee = state.deliveryInfo.fee || 0;
   const couponDiscount = state.appliedCoupon ? state.appliedCoupon.discount : 0;
   const grandTotal = Math.max(0, subtotal + deliveryFee - couponDiscount);
@@ -593,9 +661,14 @@ function populateSavedUserDetails() {
   if (saved.name) document.getElementById("checkout-name").value = saved.name;
   if (saved.flat) document.getElementById("checkout-flat").value = saved.flat;
   if (saved.tower) document.getElementById("checkout-tower").value = saved.tower;
-  if (saved.society) {
-    const select = document.getElementById("checkout-society");
-    if (select) select.value = saved.society;
+  const select = document.getElementById("checkout-society");
+  if (select && saved.society) {
+    const hasOption = Array.from(select.options).some(opt => opt.value === saved.society);
+    if (hasOption) {
+      select.value = saved.society;
+    } else if (select.options.length > 0) {
+      select.selectedIndex = 0;
+    }
   }
 }
 
@@ -698,8 +771,8 @@ function openSocietyModal() {
   if (!container) return;
 
   container.innerHTML = state.societies.map(s => `
-    <div style="padding: 14px; border: 2px solid ${s.name === state.selectedSociety ? 'var(--primary)' : '#e2e8f0'}; 
-                background: ${s.name === state.selectedSociety ? 'var(--primary-light)' : 'white'};
+    <div style="padding: 14px; border: 2px solid ${s.name === state.selectedSociety ? 'var(--primary-navy)' : '#e2e8f0'}; 
+                background: ${s.name === state.selectedSociety ? 'var(--primary-navy-light)' : 'white'};
                 border-radius: 14px; margin-bottom: 8px; cursor: pointer; display: flex; justify-content: space-between; align-items: center;"
          onclick="chooseSociety('${s.name}')">
       <div>

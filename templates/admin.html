@@ -140,6 +140,21 @@
     }
     input:checked + .slider { background-color: #0c831f; }
     input:checked + .slider:before { transform: translateX(20px); }
+    .order-filter-pill { background: #f1f5f9; color: #334155; cursor: pointer; border: 1px solid #e2e8f0; }
+    .order-filter-pill.active { background: #0c831f; color: white; border-color: #0c831f; }
+    .live-toast-banner {
+      display: none;
+      background: #08254c;
+      color: white;
+      padding: 12px 18px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      font-weight: 700;
+      font-size: 13.5px;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 6px 18px rgba(8, 37, 76, 0.25);
+    }
   </style>
 </head>
 <body>
@@ -154,7 +169,10 @@
       </div>
     </div>
 
-    <div style="display: flex; align-items: center; gap: 14px;">
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <span id="ws-status-pill" style="font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 16px; background: #1e293b; color: #94a3b8;">
+        🟡 Connecting...
+      </span>
       <a href="/" target="_blank" class="btn-micro" style="background: #1e293b; color: white; border: 1px solid #475569; text-decoration: none;">
         🌐 View Live Webstore
       </a>
@@ -231,20 +249,29 @@
 
     <!-- TAB 1: LIVE ORDERS & DISPATCH -->
     <div id="panel-orders" class="admin-view-panel">
+      <div id="admin-live-toast" class="live-toast-banner">
+        <span id="admin-live-toast-text">🔔 New order received!</span>
+        <button class="btn-micro" style="background: rgba(255,255,255,0.2); color: white; cursor: pointer;" onclick="document.getElementById('admin-live-toast').style.display='none'">Dismiss</button>
+      </div>
+
       <div style="background: white; border-radius: 12px; padding: 12px; border: 1px solid #e2e8f0; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-          <button class="order-filter-pill btn-micro active" data-status="ALL" style="background: #0c831f; color: white; cursor: pointer;">All</button>
-          <button class="order-filter-pill btn-micro" data-status="RECEIVED" style="background: #f1f5f9; color: #334155; cursor: pointer;">📋 Received</button>
-          <button class="order-filter-pill btn-micro" data-status="PACKING" style="background: #f1f5f9; color: #334155; cursor: pointer;">📦 Packing</button>
-          <button class="order-filter-pill btn-micro" data-status="OUT_FOR_DELIVERY" style="background: #f1f5f9; color: #334155; cursor: pointer;">🛵 In Delivery</button>
-          <button class="order-filter-pill btn-micro" data-status="DELIVERED" style="background: #f1f5f9; color: #334155; cursor: pointer;">🎉 Delivered</button>
+          <button class="order-filter-pill btn-micro active" data-status="ALL">All</button>
+          <button class="order-filter-pill btn-micro" data-status="RECEIVED">📋 Received</button>
+          <button class="order-filter-pill btn-micro" data-status="PACKING">📦 Packing</button>
+          <button class="order-filter-pill btn-micro" data-status="OUT_FOR_DELIVERY">🛵 In Delivery</button>
+          <button class="order-filter-pill btn-micro" data-status="DELIVERED">🎉 Delivered</button>
+          <button class="order-filter-pill btn-micro" data-status="CANCELLED">✕ Cancelled</button>
         </div>
 
-        <div style="display: flex; align-items: center; gap: 8px;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
           <span style="font-size: 12px; color: #64748b;">Filter Society:</span>
           <select id="order-society-filter" class="form-select" style="padding: 6px 10px; font-size: 12px; width: auto;">
             <option value="ALL">All Societies</option>
           </select>
+          <button type="button" class="btn-micro" style="background: #eef4fc; color: #08254c; border: 1px solid #c2d6f0; cursor: pointer; font-weight: 700;" onclick="refreshOrdersNow()">
+            🔄 Refresh
+          </button>
         </div>
       </div>
 
@@ -546,6 +573,61 @@
           <input type="url" id="new-prod-image" class="form-input" placeholder="https://...">
         </div>
         <button type="submit" class="btn-primary-action" style="margin-top: 10px;">Save Product to Shelf</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Existing Product -->
+  <div class="modal-overlay" id="edit-product-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>✏️ Edit Product</h3>
+        <button class="modal-close-btn" onclick="document.getElementById('edit-product-modal').classList.remove('open')">✕</button>
+      </div>
+
+      <form id="edit-product-form">
+        <input type="hidden" id="edit-prod-id">
+        <div class="form-group">
+          <label>Product Name <span class="req">*</span></label>
+          <input type="text" id="edit-prod-name" class="form-input" required>
+        </div>
+        <div class="form-group">
+          <label>Category <span class="req">*</span></label>
+          <select id="edit-prod-cat" class="form-select" required>
+            <option value="Dairy, Bread & Eggs">Dairy, Bread & Eggs</option>
+            <option value="Daily Staples & Atta">Daily Staples & Atta</option>
+            <option value="Biscuits & Munchies">Biscuits & Munchies</option>
+            <option value="Cold Drinks & Instant Mix">Cold Drinks & Instant Mix</option>
+            <option value="Cleaning & Household">Cleaning & Household</option>
+            <option value="Personal & Baby Care">Personal & Baby Care</option>
+            <option value="Pooja Needs & Spices">Pooja Needs & Spices</option>
+          </select>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Unit / Pack Size <span class="req">*</span></label>
+            <input type="text" id="edit-prod-unit" class="form-input" required>
+          </div>
+          <div class="form-group">
+            <label>Stock Quantity <span class="req">*</span></label>
+            <input type="number" id="edit-prod-stock" class="form-input" min="0" required>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Selling Price (₹) <span class="req">*</span></label>
+            <input type="number" step="0.5" id="edit-prod-price" class="form-input" required>
+          </div>
+          <div class="form-group">
+            <label>MRP (₹)</label>
+            <input type="number" step="0.5" id="edit-prod-mrp" class="form-input">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Image URL (Optional)</label>
+          <input type="url" id="edit-prod-image" class="form-input" placeholder="https://...">
+        </div>
+        <button type="submit" class="btn-primary-action" style="margin-top: 10px;">Update Product</button>
       </form>
     </div>
   </div>

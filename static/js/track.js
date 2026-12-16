@@ -1,16 +1,24 @@
-// Guruji Kripa Supermart - Live Order Tracking
+// Guruji Supermart - Live Order Tracking
 let currentOrderId = null;
 let orderPollingTimer = null;
 let trackWebSocket = null;
+let storeSettings = {
+  store_name: "Guruji Supermart",
+  store_phone: "+91 98188 54321",
+  whatsapp_number: "919818854321"
+};
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
+  await loadTrackSettings();
+
   const urlParams = new URLSearchParams(window.location.search);
   const orderId = urlParams.get("order_id");
 
   if (orderId) {
-    currentOrderId = orderId;
-    loadOrderDetails(orderId);
+    currentOrderId = orderId.trim();
+    await loadOrderDetails(currentOrderId);
     setupWebSocket();
+    startOrderPolling();
   } else {
     showSearchBox();
   }
@@ -22,21 +30,54 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 });
 
+async function loadTrackSettings() {
+  try {
+    const res = await fetch("/api/settings");
+    if (res.ok) {
+      storeSettings = await res.json();
+      const callBtn = document.getElementById("btn-call-store");
+      if (callBtn && storeSettings.store_phone) {
+        callBtn.href = `tel:${storeSettings.store_phone.replace(/\s+/g, "")}`;
+      }
+    }
+  } catch (err) {
+    console.error("Error loading settings:", err);
+  }
+}
+
 function showSearchBox() {
   document.getElementById("track-search-section").style.display = "block";
   document.getElementById("track-detail-section").style.display = "none";
 }
 
-async function loadOrderDetails(orderId) {
+function startOrderPolling() {
+  if (orderPollingTimer) clearInterval(orderPollingTimer);
+  orderPollingTimer = setInterval(() => {
+    if (currentOrderId) {
+      loadOrderDetails(currentOrderId, true);
+    }
+  }, 8000);
+}
+
+async function loadOrderDetails(orderId, silent = false) {
   try {
-    const res = await fetch(`/api/orders/${orderId}`);
+    const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`);
     if (!res.ok) {
-      alert("Order not found. Please check your order ID.");
-      showSearchBox();
+      if (!silent) {
+        alert("Order not found. Please check your order ID.");
+        showSearchBox();
+      }
       return;
     }
     const order = await res.json();
     renderTrackingDetails(order);
+
+    if (order.order_status === "DELIVERED" || order.order_status === "CANCELLED") {
+      if (orderPollingTimer) {
+        clearInterval(orderPollingTimer);
+        orderPollingTimer = null;
+      }
+    }
   } catch (err) {
     console.error("Error loading order:", err);
   }
@@ -72,24 +113,60 @@ function renderTrackingDetails(order) {
     </div>
   `).join("");
 
+  const subtotal = order.subtotal && order.subtotal > 0
+    ? order.subtotal
+    : order.items.reduce((acc, it) => acc + (it.total || 0), 0);
+  const deliveryFee = order.delivery_fee || 0;
+  const discountAmt = order.discount_amount || 0;
+
+  const subtotalEl = document.getElementById("track-subtotal");
+  if (subtotalEl) subtotalEl.innerText = `₹${subtotal}`;
+
+  const deliveryEl = document.getElementById("track-delivery-fee");
+  if (deliveryEl) {
+    deliveryEl.innerText = deliveryFee > 0 ? `₹${deliveryFee}` : "FREE";
+    deliveryEl.style.color = deliveryFee > 0 ? "#475569" : "#16a34a";
+  }
+
+  const discountRow = document.getElementById("track-discount-row");
+  if (discountRow) {
+    if (discountAmt > 0) {
+      discountRow.style.display = "flex";
+      document.getElementById("track-coupon-label").innerText = order.coupon_code
+        ? `Coupon (${order.coupon_code})`
+        : "Discount";
+      document.getElementById("track-discount-amount").innerText = `−₹${discountAmt}`;
+    } else {
+      discountRow.style.display = "none";
+    }
+  }
+
   document.getElementById("display-total-amount").innerText = `₹${order.total_amount}`;
   document.getElementById("display-payment-info").innerText = `${order.payment_method === 'COD' ? 'Cash on Delivery (COD)' : 'UPI on Delivery'} • ${order.payment_status}`;
 
-  // WhatsApp Button
+  // WhatsApp & Call Store Buttons
   const waBtn = document.getElementById("btn-wa-inquire");
   if (waBtn) {
-    const waText = encodeURIComponent(`Hi Guruji Kripa Supermart, I placed Order #${order.id} for Flat ${order.flat_no}, ${order.tower}, ${order.society_name}. Total: ₹${order.total_amount}.`);
-    waBtn.href = `https://wa.me/919818854321?text=${waText}`;
+    const storeName = storeSettings.store_name || "Guruji Supermart";
+    const waNum = (storeSettings.whatsapp_number || "919818854321").replace(/\D/g, "");
+    const waText = encodeURIComponent(`Hi ${storeName}, I placed Order #${order.id} for Flat ${order.flat_no}, ${order.tower}, ${order.society_name}. Total: ₹${order.total_amount}.`);
+    waBtn.href = `https://wa.me/${waNum}?text=${waText}`;
+  }
+
+  const callBtn = document.getElementById("btn-call-store");
+  if (callBtn && storeSettings.store_phone) {
+    callBtn.href = `tel:${storeSettings.store_phone.replace(/\s+/g, "")}`;
   }
 }
 
 function updateStatusStepper(status) {
   const steps = ["RECEIVED", "PACKING", "OUT_FOR_DELIVERY", "DELIVERED"];
   const statusIndex = steps.indexOf(status);
+  const storeName = storeSettings.store_name || "Guruji Supermart";
 
   const statusTextMap = {
     "RECEIVED": "Order Received 📋",
-    "PACKING": "Packing at Guruji Kripa Supermart 📦",
+    "PACKING": `Packing at ${storeName} 📦`,
     "OUT_FOR_DELIVERY": "Out for Delivery (On the way to flat!) 🛵",
     "DELIVERED": "Delivered to your doorstep 🎉",
     "CANCELLED": "Order Cancelled ❌"
@@ -103,6 +180,17 @@ function updateStatusStepper(status) {
     "CANCELLED": "This order was cancelled. Please contact the store on WhatsApp."
   };
 
+  const banner = document.getElementById("track-status-banner");
+  if (banner) {
+    if (status === "CANCELLED") {
+      banner.style.background = "linear-gradient(135deg, #dc2626, #b91c1c)";
+    } else if (status === "DELIVERED") {
+      banner.style.background = "linear-gradient(135deg, #0c831f, #15803d)";
+    } else {
+      banner.style.background = "linear-gradient(135deg, #08254c, #0f3b75)";
+    }
+  }
+
   document.getElementById("current-status-title").innerText = statusTextMap[status] || status;
   document.getElementById("current-status-desc").innerText = statusDescMap[status] || "";
 
@@ -111,8 +199,8 @@ function updateStatusStepper(status) {
     if (!stepEl) return;
 
     if (status === "CANCELLED") {
-      stepEl.classList.remove("active", "completed");
-    } else if (idx < statusIndex) {
+      stepEl.className = "track-step pending";
+    } else if (idx < statusIndex || (status === "DELIVERED" && idx === statusIndex)) {
       stepEl.className = "track-step completed";
     } else if (idx === statusIndex) {
       stepEl.className = "track-step active";
@@ -134,7 +222,11 @@ function setupWebSocket() {
       try {
         const msg = JSON.parse(event.data);
         if (msg.event === "order_status_updated" && msg.order_id === currentOrderId) {
-          updateStatusStepper(msg.new_status);
+          if (msg.order) {
+            renderTrackingDetails(msg.order);
+          } else {
+            updateStatusStepper(msg.new_status);
+          }
         }
       } catch (e) {
         console.error("WS Parse error", e);
@@ -142,23 +234,19 @@ function setupWebSocket() {
     };
 
     trackWebSocket.onclose = () => {
-      // Reconnect after 3s
-      setTimeout(setupWebSocket, 3000);
+      setTimeout(setupWebSocket, 5000);
     };
   } catch (err) {
-    console.warn("WebSocket not supported, falling back to polling", err);
-    // Polling fallback
-    setInterval(() => {
-      if (currentOrderId) loadOrderDetails(currentOrderId);
-    }, 5000);
+    console.warn("WebSocket not supported, relying on polling", err);
   }
 }
 
 // Track by Mobile Phone
 async function trackByPhone(e) {
   e.preventDefault();
-  const phoneInput = document.getElementById("phone-input").value.trim();
-  if (!phoneInput || phoneInput.length < 10) {
+  const rawInput = document.getElementById("phone-input").value.trim();
+  const digits = rawInput.replace(/\D/g, "");
+  if (digits.length < 10) {
     alert("Please enter a valid 10-digit mobile number");
     return;
   }
@@ -167,7 +255,7 @@ async function trackByPhone(e) {
   resultsDiv.innerHTML = `<p style="color: #64748b; font-size: 13px;">Searching orders...</p>`;
 
   try {
-    const res = await fetch(`/api/orders/by-phone/${phoneInput}`);
+    const res = await fetch(`/api/orders/by-phone/${encodeURIComponent(digits)}`);
     const orders = await res.json();
 
     if (orders.length === 0) {
@@ -180,7 +268,7 @@ async function trackByPhone(e) {
            onclick="window.location.href='/track?order_id=${o.id}'">
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <strong style="color: #0f172a; font-size: 14px;">#${o.id}</strong>
-          <span style="font-size: 11px; font-weight: 700; color: #0c831f; background: #e8f5e9; padding: 2px 8px; border-radius: 6px;">
+          <span style="font-size: 11px; font-weight: 700; color: ${o.order_status === 'CANCELLED' ? '#b91c1c' : '#0c831f'}; background: ${o.order_status === 'CANCELLED' ? '#fee2e2' : '#e8f5e9'}; padding: 2px 8px; border-radius: 6px;">
             ${o.order_status}
           </span>
         </div>

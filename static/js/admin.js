@@ -5,16 +5,26 @@ let adminSocieties = [];
 let adminCoupons = [];
 let adminDeliveryTiers = [];
 let adminStats = {};
+let adminSettings = {
+  store_name: "Guruji Supermart",
+  store_phone: "+91 98188 54321",
+  whatsapp_number: "919818854321",
+  delivery_area: "Fortune Residency, Rajnagar Extension"
+};
 let currentStatusFilter = "ALL";
 let currentSocietyFilter = "ALL";
 let adminWebSocket = null;
+let adminPollingTimer = null;
 
 document.addEventListener("DOMContentLoaded", async () => {
   setupTabs();
-  await checkAuth();
-  await loadAdminData();
-  setupWebSocket();
   setupEventListeners();
+  await checkAuth();
+  if (sessionStorage.getItem("gsm_admin_auth")) {
+    await loadAdminData();
+    setupWebSocket();
+    startAdminPolling();
+  }
 });
 
 // Admin Pin Authentication Check
@@ -40,13 +50,29 @@ async function verifyPin(e) {
     if (res.ok && data.success) {
       sessionStorage.setItem("gsm_admin_auth", "true");
       document.getElementById("pin-modal").classList.remove("open");
-      loadAdminData();
+      await loadAdminData();
+      setupWebSocket();
+      startAdminPolling();
     } else {
       alert("Invalid PIN. Please try again.");
     }
   } catch (err) {
     alert("Authentication failed: " + err.message);
   }
+}
+
+function startAdminPolling() {
+  if (adminPollingTimer) clearInterval(adminPollingTimer);
+  adminPollingTimer = setInterval(() => {
+    if (sessionStorage.getItem("gsm_admin_auth")) {
+      fetchOrders();
+      fetchStats();
+    }
+  }, 10000);
+}
+
+async function refreshOrdersNow() {
+  await Promise.all([fetchOrders(), fetchStats()]);
 }
 
 function adminLogout() {
@@ -228,15 +254,26 @@ function renderOrders() {
             ` : ''}
 
             ${(o.order_status !== 'DELIVERED' && o.order_status !== 'CANCELLED') ? `
-              <button class="btn-action-status btn-status-cancel" onclick="changeOrderStatus('${o.id}', 'CANCELLED')">
+              <button class="btn-action-status btn-status-cancel" onclick="changeOrderStatus('${o.id}', 'CANCELLED', this)">
                 ✕ Cancel
+              </button>
+            ` : ''}
+
+            ${o.order_status === 'CANCELLED' ? `
+              <button class="btn-action-status" style="background: #f1f5f9; color: #b91c1c; border: 1px solid #fecaca;" onclick="deleteCancelledOrder('${o.id}')">
+                🗑️ Remove
               </button>
             ` : ''}
           </div>
 
-          <button class="btn-micro" style="background: #f1f5f9; border: 1px solid #cbd5e1; cursor: pointer;" onclick="printOrderSlip('${o.id}')">
-            🖨️ Print Delivery Slip
-          </button>
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <a href="/track?order_id=${o.id}" target="_blank" class="btn-micro" style="background: #eef4fc; color: #08254c; border: 1px solid #c2d6f0; text-decoration: none;">
+              📍 Track
+            </a>
+            <button class="btn-micro" style="background: #f1f5f9; border: 1px solid #cbd5e1; cursor: pointer;" onclick="printOrderSlip('${o.id}')">
+              🖨️ Print Delivery Slip
+            </button>
+          </div>
         </div>
       </div>
     `;
@@ -244,19 +281,47 @@ function renderOrders() {
 }
 
 // Change Order Status
-async function changeOrderStatus(orderId, newStatus) {
+async function changeOrderStatus(orderId, newStatus, btnEl) {
+  if (newStatus === "CANCELLED" && !confirm(`Cancel Order #${orderId}? Stock will be restored.`)) {
+    return;
+  }
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.style.opacity = "0.6";
+  }
   try {
-    const res = await fetch(`/api/admin/orders/${orderId}/status`, {
+    const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}/status`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: newStatus })
     });
-    if (res.ok) {
-      await fetchOrders();
-      await fetchStats();
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.detail || "Failed to update order status");
     }
+    await Promise.all([fetchOrders(), fetchStats(), fetchProducts()]);
   } catch (err) {
     alert("Error updating order: " + err.message);
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.style.opacity = "1";
+    }
+  }
+}
+
+async function deleteCancelledOrder(orderId) {
+  if (!confirm(`Permanently remove cancelled order #${orderId}?`)) return;
+  try {
+    const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
+      method: "DELETE"
+    });
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(data.detail || "Failed to delete order");
+    }
+    await Promise.all([fetchOrders(), fetchStats()]);
+  } catch (err) {
+    alert("Error removing order: " + err.message);
   }
 }
 
@@ -265,11 +330,15 @@ function printOrderSlip(orderId) {
   const o = adminOrders.find(item => item.id === orderId);
   if (!o) return;
 
+  const storeName = (adminSettings.store_name || "Guruji Supermart").toUpperCase();
+  const area = adminSettings.delivery_area || "Fortune Residency, Rajnagar Extension";
+  const phone = adminSettings.store_phone || "+91 98188 54321";
+
   const printWindow = window.open("", "_blank", "width=380,height=600");
   printWindow.document.write(`
     <html>
     <head>
-      <title>Guruji Supermart - Order ${o.id}</title>
+      <title>${storeName} - Order ${o.id}</title>
       <style>
         body { font-family: monospace; padding: 12px; margin: 0; font-size: 13px; color: #000; }
         .center { text-align: center; }
@@ -281,9 +350,9 @@ function printOrderSlip(orderId) {
     </head>
     <body>
       <div class="center">
-        <h2>GURUJI SUPERMART</h2>
-        <div>Fortune Residency, Rajnagar Ext.</div>
-        <div>Ph: +91 98188 54321</div>
+        <h2>${storeName}</h2>
+        <div>${area}</div>
+        <div>Ph: ${phone}</div>
         <div class="dashed"></div>
         <div class="bold" style="font-size: 14px;">DELIVERY SLIP</div>
         <div>Order: #${o.id}</div>
@@ -391,18 +460,78 @@ function renderInventoryTable() {
       <td><span style="color: #94a3b8; font-size: 12px; text-decoration: line-through;">₹${p.mrp}</span></td>
       <td>
         <button class="btn-micro" 
-                style="background: ${p.is_available ? '#dcfce7' : '#fee2e2'}; color: ${p.is_available ? '#166534' : '#991b1b'}; font-weight: 700; cursor: pointer;"
+                style="background: ${p.is_available && p.stock_quantity > 0 ? '#dcfce7' : '#fee2e2'}; color: ${p.is_available && p.stock_quantity > 0 ? '#166534' : '#991b1b'}; font-weight: 700; cursor: pointer;"
                 onclick="toggleStock(${p.id})">
-          ${p.is_available ? '🟢 In Stock' : '🔴 Out of Stock'}
+          ${p.is_available && p.stock_quantity > 0 ? `🟢 In Stock (${p.stock_quantity})` : `🔴 Out of Stock (${p.stock_quantity})`}
         </button>
       </td>
       <td>
-        <button class="btn-micro" style="background: #fee2e2; color: #dc2626; cursor: pointer;" onclick="deleteProduct(${p.id})">
-          🗑️ Delete
-        </button>
+        <div style="display: flex; gap: 6px;">
+          <button class="btn-micro" style="background: #eef4fc; color: #08254c; border: 1px solid #c2d6f0; cursor: pointer;" onclick="openEditProductModal(${p.id})">
+            ✏️ Edit
+          </button>
+          <button class="btn-micro" style="background: #fee2e2; color: #dc2626; cursor: pointer;" onclick="deleteProduct(${p.id})">
+            🗑️ Delete
+          </button>
+        </div>
       </td>
     </tr>
   `).join("");
+}
+
+function openEditProductModal(productId) {
+  const p = adminProducts.find(item => item.id === productId);
+  if (!p) return;
+
+  document.getElementById("edit-prod-id").value = p.id;
+  document.getElementById("edit-prod-name").value = p.name;
+  document.getElementById("edit-prod-cat").value = p.category;
+  document.getElementById("edit-prod-unit").value = p.unit;
+  document.getElementById("edit-prod-stock").value = p.stock_quantity;
+  document.getElementById("edit-prod-price").value = p.price;
+  document.getElementById("edit-prod-mrp").value = p.mrp;
+  document.getElementById("edit-prod-image").value = p.image_url || "";
+
+  document.getElementById("edit-product-modal").classList.add("open");
+}
+
+async function submitEditProduct(e) {
+  e.preventDefault();
+  const id = parseInt(document.getElementById("edit-prod-id").value, 10);
+  const name = document.getElementById("edit-prod-name").value.trim();
+  const category = document.getElementById("edit-prod-cat").value;
+  const unit = document.getElementById("edit-prod-unit").value.trim();
+  const stockQty = parseInt(document.getElementById("edit-prod-stock").value || "0", 10);
+  const price = parseFloat(document.getElementById("edit-prod-price").value);
+  const mrp = parseFloat(document.getElementById("edit-prod-mrp").value || price);
+  const imageUrl = document.getElementById("edit-prod-image").value.trim();
+
+  try {
+    const res = await fetch(`/api/admin/products/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        category,
+        unit,
+        price,
+        mrp,
+        stock_quantity: stockQty,
+        is_available: stockQty > 0 ? 1 : 0,
+        image_url: imageUrl
+      })
+    });
+    if (res.ok) {
+      document.getElementById("edit-product-modal").classList.remove("open");
+      await fetchProducts();
+      await fetchStats();
+      alert("Product updated successfully!");
+    } else {
+      alert("Failed to update product.");
+    }
+  } catch (err) {
+    alert("Error updating product: " + err.message);
+  }
 }
 
 async function toggleStock(productId) {
@@ -598,6 +727,15 @@ function renderDeliveryTiers() {
       </div>
     </div>
   `).join("");
+
+  if (adminDeliveryTiers.length >= 3) {
+    const t1 = document.getElementById("tier1-fee");
+    const t2 = document.getElementById("tier2-fee");
+    const t3 = document.getElementById("tier-free-threshold");
+    if (t1) t1.value = adminDeliveryTiers[0].fee;
+    if (t2) t2.value = adminDeliveryTiers[1].fee;
+    if (t3) t3.value = adminDeliveryTiers[2].min_cart;
+  }
 }
 
 async function saveCustomTiers(e) {
@@ -695,6 +833,7 @@ async function fetchSettings() {
   try {
     const res = await fetch("/api/settings");
     const settings = await res.json();
+    adminSettings = settings;
 
     const openToggle = document.getElementById("toggle-store-open");
     if (openToggle) {
@@ -819,19 +958,33 @@ async function submitBulkText(e) {
 
 // WebSocket Live Order Alerts & Sound Chime
 function setupWebSocket() {
+  if (adminWebSocket && (adminWebSocket.readyState === WebSocket.OPEN || adminWebSocket.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const wsUrl = `${protocol}//${window.location.host}/ws/orders`;
+  const wsPill = document.getElementById("ws-status-pill");
 
   try {
     adminWebSocket = new WebSocket(wsUrl);
+
+    adminWebSocket.onopen = () => {
+      if (wsPill) {
+        wsPill.innerText = "🟢 Live Alerts ON";
+        wsPill.style.color = "#4ade80";
+      }
+    };
 
     adminWebSocket.onmessage = (event) => {
       try {
         const msg = JSON.parse(event.data);
         if (msg.event === "new_order") {
           playOrderChime(msg.order);
+          showNewOrderToast(msg.order);
           fetchOrders();
           fetchStats();
+          fetchProducts();
         } else if (msg.event === "order_status_updated") {
           fetchOrders();
           fetchStats();
@@ -842,11 +995,33 @@ function setupWebSocket() {
     };
 
     adminWebSocket.onclose = () => {
-      setTimeout(setupWebSocket, 3000);
+      if (wsPill) {
+        wsPill.innerText = "🟡 Reconnecting...";
+        wsPill.style.color = "#fbbf24";
+      }
+      adminWebSocket = null;
+      setTimeout(setupWebSocket, 4000);
     };
   } catch (err) {
     console.warn("WebSocket not supported", err);
+    if (wsPill) {
+      wsPill.innerText = "🔄 Auto-Polling (10s)";
+      wsPill.style.color = "#93c5fd";
+    }
   }
+}
+
+function showNewOrderToast(order) {
+  const toast = document.getElementById("admin-live-toast");
+  const textEl = document.getElementById("admin-live-toast-text");
+  if (!toast || !textEl) return;
+
+  if (order) {
+    textEl.innerText = `🔔 NEW ORDER #${order.id} — ${order.customer_name} (Flat ${order.flat_no}, ${order.tower}) • ₹${order.total_amount}`;
+  } else {
+    textEl.innerText = "🔔 New order received!";
+  }
+  toast.style.display = "flex";
 }
 
 function playOrderChime(order) {
@@ -885,6 +1060,7 @@ function playOrderChime(order) {
 function setupEventListeners() {
   document.getElementById("pin-form")?.addEventListener("submit", verifyPin);
   document.getElementById("new-product-form")?.addEventListener("submit", submitNewProduct);
+  document.getElementById("edit-product-form")?.addEventListener("submit", submitEditProduct);
   document.getElementById("new-coupon-form")?.addEventListener("submit", submitNewCoupon);
   document.getElementById("tier-pricing-form")?.addEventListener("submit", saveCustomTiers);
   document.getElementById("bulk-text-form")?.addEventListener("submit", submitBulkText);

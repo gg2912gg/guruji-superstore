@@ -1,5 +1,5 @@
 from database import (
-    init_db, get_db, add_product, add_society, update_setting, 
+    init_db, get_db, add_product, add_society, insert_setting_if_missing,
     set_delivery_tiers, add_coupon
 )
 
@@ -217,7 +217,7 @@ INITIAL_PRODUCTS = [
         "unit": "1 kg pack",
         "price": 170.0,
         "mrp": 190.0,
-        "image_url": "https://images.unsplash.com/photo-1585994192701-f1a505c817ea?w=300&auto=format&fit=crop&q=80",
+        "image_url": "https://images.unsplash.com/photo-1515543904379-3d757afe72e4?w=300&auto=format&fit=crop&q=80",
         "is_available": 1,
         "stock_quantity": 20,
         "featured": 0
@@ -424,43 +424,43 @@ BUCKET_PRESETS = {
         "title": "🥛 Morning Breakfast & Dairy Bucket",
         "description": "Essential morning rush: Milk, Curd, Bread, Butter & Eggs",
         "items": [
-            {"name": "Amul Taaza Toned Milk", "category": "Dairy, Bread & Eggs", "unit": "500 ml", "price": 27.0, "mrp": 27.0, "stock_quantity": 40},
-            {"name": "Amul Gold Full Cream Milk", "category": "Dairy, Bread & Eggs", "unit": "500 ml", "price": 33.0, "mrp": 33.0, "stock_quantity": 40},
-            {"name": "Mother Dairy Dahi Cup", "category": "Dairy, Bread & Eggs", "unit": "400 g", "price": 35.0, "mrp": 35.0, "stock_quantity": 25},
-            {"name": "Harvest Gold White Bread", "category": "Dairy, Bread & Eggs", "unit": "400 g", "price": 30.0, "mrp": 30.0, "stock_quantity": 20},
-            {"name": "Fresh Farm Eggs (6 pcs)", "category": "Dairy, Bread & Eggs", "unit": "6 pcs", "price": 45.0, "mrp": 50.0, "stock_quantity": 30},
-            {"name": "Amul Butter 100g", "category": "Dairy, Bread & Eggs", "unit": "100 g", "price": 58.0, "mrp": 60.0, "stock_quantity": 20}
+            {"name": "Amul Taaza Toned Milk", "category": "Dairy, Bread & Eggs", "unit": "500 ml", "price": 27.0, "mrp": 27.0, "stock_quantity": 40, "image_url": "https://images.unsplash.com/photo-1550583724-b2692b85b150?w=300&auto=format&fit=crop&q=80"},
+            {"name": "Amul Gold Full Cream Milk", "category": "Dairy, Bread & Eggs", "unit": "500 ml", "price": 33.0, "mrp": 33.0, "stock_quantity": 40, "image_url": "https://images.unsplash.com/photo-1563636619-e9143da7973b?w=300&auto=format&fit=crop&q=80"},
+            {"name": "Mother Dairy Dahi Cup", "category": "Dairy, Bread & Eggs", "unit": "400 g", "price": 35.0, "mrp": 35.0, "stock_quantity": 25, "image_url": "https://images.unsplash.com/photo-1488477181946-6428a0291777?w=300&auto=format&fit=crop&q=80"},
+            {"name": "Harvest Gold White Bread", "category": "Dairy, Bread & Eggs", "unit": "400 g", "price": 30.0, "mrp": 30.0, "stock_quantity": 20, "image_url": "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=300&auto=format&fit=crop&q=80"},
+            {"name": "Fresh Farm Eggs (6 pcs)", "category": "Dairy, Bread & Eggs", "unit": "6 pcs", "price": 45.0, "mrp": 50.0, "stock_quantity": 30, "image_url": "https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=300&auto=format&fit=crop&q=80"},
+            {"name": "Amul Butter 100g", "category": "Dairy, Bread & Eggs", "unit": "100 g", "price": 58.0, "mrp": 60.0, "stock_quantity": 20, "image_url": "https://images.unsplash.com/photo-1589985270826-4b7bb135bc9d?w=300&auto=format&fit=crop&q=80"}
         ]
     },
     "chai_nashta": {
         "title": "☕ Evening Chai & Snacks Bucket",
         "description": "Biscuits, Namkeen, Rusk, Maggi and Tea for society evening cravings",
         "items": [
-            {"name": "Tata Tea Gold 250g", "category": "Cold Drinks & Instant Mix", "unit": "250 g", "price": 140.0, "mrp": 155.0, "stock_quantity": 20},
-            {"name": "Parle-G Family Pack", "category": "Biscuits & Munchies", "unit": "250 g", "price": 25.0, "mrp": 25.0, "stock_quantity": 40},
-            {"name": "Good Day Cashew Cookies", "category": "Biscuits & Munchies", "unit": "200 g", "price": 40.0, "mrp": 45.0, "stock_quantity": 30},
-            {"name": "Maggi 2-Min Noodles (Pack of 4)", "category": "Biscuits & Munchies", "unit": "4-pack", "price": 56.0, "mrp": 60.0, "stock_quantity": 35},
-            {"name": "Haldiram Aloo Bhujia", "category": "Biscuits & Munchies", "unit": "200 g", "price": 55.0, "mrp": 60.0, "stock_quantity": 25},
-            {"name": "Lay's Magic Masala Chips", "category": "Biscuits & Munchies", "unit": "50 g", "price": 20.0, "mrp": 20.0, "stock_quantity": 40}
+            {"name": "Tata Tea Gold 250g", "category": "Cold Drinks & Instant Mix", "unit": "250 g", "price": 140.0, "mrp": 155.0, "stock_quantity": 20, "image_url": "https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=300&auto=format&fit=crop&q=80"},
+            {"name": "Parle-G Family Pack", "category": "Biscuits & Munchies", "unit": "250 g", "price": 25.0, "mrp": 25.0, "stock_quantity": 40, "image_url": "https://images.unsplash.com/photo-1558961363-fa8fdf82db35?w=300&auto=format&fit=crop&q=80"},
+            {"name": "Good Day Cashew Cookies", "category": "Biscuits & Munchies", "unit": "200 g", "price": 40.0, "mrp": 45.0, "stock_quantity": 30, "image_url": "https://images.unsplash.com/photo-1499636136210-6f4ee915583e?w=300&auto=format&fit=crop&q=80"},
+            {"name": "Maggi 2-Min Noodles (Pack of 4)", "category": "Biscuits & Munchies", "unit": "4-pack", "price": 56.0, "mrp": 60.0, "stock_quantity": 35, "image_url": "https://images.unsplash.com/photo-1612927601601-6638404737ce?w=300&auto=format&fit=crop&q=80"},
+            {"name": "Haldiram Aloo Bhujia", "category": "Biscuits & Munchies", "unit": "200 g", "price": 55.0, "mrp": 60.0, "stock_quantity": 25, "image_url": "https://images.unsplash.com/photo-1601050690597-df0568f70950?w=300&auto=format&fit=crop&q=80"},
+            {"name": "Lay's Magic Masala Chips", "category": "Biscuits & Munchies", "unit": "50 g", "price": 20.0, "mrp": 20.0, "stock_quantity": 40, "image_url": "https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=300&auto=format&fit=crop&q=80"}
         ]
     },
     "pooja_daily": {
         "title": "🪔 Daily Mandir / Pooja Bucket",
         "description": "Agarbatti, Pure Kapoor, Cotton Wicks and Matchbox",
         "items": [
-            {"name": "Mangaldeep Sandal Agarbatti", "category": "Pooja Needs & Spices", "unit": "40 sticks", "price": 30.0, "mrp": 30.0, "stock_quantity": 30},
-            {"name": "Bhimseni Pure Camphor 50g", "category": "Pooja Needs & Spices", "unit": "50 g", "price": 60.0, "mrp": 70.0, "stock_quantity": 25},
-            {"name": "Cotton Diya Wicks (Phool Batti)", "category": "Pooja Needs & Spices", "unit": "100 pcs", "price": 25.0, "mrp": 30.0, "stock_quantity": 40}
+            {"name": "Mangaldeep Sandal Agarbatti", "category": "Pooja Needs & Spices", "unit": "40 sticks", "price": 30.0, "mrp": 30.0, "stock_quantity": 30, "image_url": "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=300&auto=format&fit=crop&q=80"},
+            {"name": "Bhimseni Pure Camphor 50g", "category": "Pooja Needs & Spices", "unit": "50 g", "price": 60.0, "mrp": 70.0, "stock_quantity": 25, "image_url": "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=300&auto=format&fit=crop&q=80"},
+            {"name": "Cotton Diya Wicks (Phool Batti)", "category": "Pooja Needs & Spices", "unit": "100 pcs", "price": 25.0, "mrp": 30.0, "stock_quantity": 40, "image_url": "https://images.unsplash.com/photo-1602523961358-f9f03dd557db?w=300&auto=format&fit=crop&q=80"}
         ]
     },
     "kitchen_cleaning": {
         "title": "🧼 Emergency Kitchen & Cleaning Bucket",
         "description": "Vim, Surf, Harpic, and Garbage Bags for urgent house needs",
         "items": [
-            {"name": "Vim Dishwash Bar 3-in-1", "category": "Cleaning & Household", "unit": "3 bars", "price": 35.0, "mrp": 40.0, "stock_quantity": 30},
-            {"name": "Surf Excel Easy Wash 1kg", "category": "Cleaning & Household", "unit": "1 kg", "price": 140.0, "mrp": 150.0, "stock_quantity": 25},
-            {"name": "Harpic Toilet Cleaner 500ml", "category": "Cleaning & Household", "unit": "500 ml", "price": 99.0, "mrp": 105.0, "stock_quantity": 20},
-            {"name": "Garbage Bags Medium Roll", "category": "Cleaning & Household", "unit": "30 bags", "price": 85.0, "mrp": 100.0, "stock_quantity": 25}
+            {"name": "Vim Dishwash Bar 3-in-1", "category": "Cleaning & Household", "unit": "3 bars", "price": 35.0, "mrp": 40.0, "stock_quantity": 30, "image_url": "https://images.unsplash.com/photo-1585421514738-01798e348b17?w=300&auto=format&fit=crop&q=80"},
+            {"name": "Surf Excel Easy Wash 1kg", "category": "Cleaning & Household", "unit": "1 kg", "price": 140.0, "mrp": 150.0, "stock_quantity": 25, "image_url": "https://images.unsplash.com/photo-1610557892470-55d9e80c0bce?w=300&auto=format&fit=crop&q=80"},
+            {"name": "Harpic Toilet Cleaner 500ml", "category": "Cleaning & Household", "unit": "500 ml", "price": 99.0, "mrp": 105.0, "stock_quantity": 20, "image_url": "https://images.unsplash.com/photo-1584813470613-5b1c1cad3d69?w=300&auto=format&fit=crop&q=80"},
+            {"name": "Garbage Bags Medium Roll", "category": "Cleaning & Household", "unit": "30 bags", "price": 85.0, "mrp": 100.0, "stock_quantity": 25, "image_url": "https://images.unsplash.com/photo-1607613009820-a29f7bb81c04?w=300&auto=format&fit=crop&q=80"}
         ]
     }
 }
@@ -470,15 +470,16 @@ def seed():
     conn = get_db()
     cursor = conn.cursor()
     
-    # 1. Reset Societies to Fortune Residency ONLY as requested
-    cursor.execute("DELETE FROM societies")
-    conn.commit()
+    # 1. Seed Societies only if table is empty (preserve admin customizations)
+    cursor.execute("SELECT COUNT(*) as count FROM societies")
+    soc_count = cursor.fetchone()['count']
     conn.close()
 
-    for soc_name, mins in INITIAL_SOCIETIES:
-        add_society(soc_name, mins)
+    if soc_count == 0:
+        for soc_name, mins in INITIAL_SOCIETIES:
+            add_society(soc_name, mins)
         
-    # 2. Seed Store Settings
+    # 2. Seed Store Settings only if missing (preserve admin updates)
     default_settings = {
         "store_name": "Guruji Supermart",
         "store_tagline": "Located in Fortune Residency • 5-8 Min Society Delivery",
@@ -491,7 +492,7 @@ def seed():
         "admin_pin": "2607"
     }
     for k, v in default_settings.items():
-        update_setting(k, v)
+        insert_setting_if_missing(k, v)
         
     # 3. Seed Delivery Tiers
     conn = get_db()

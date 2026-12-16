@@ -121,7 +121,7 @@
     <!-- Active Order Live Screen -->
     <div id="track-detail-section" style="display: none;">
       
-      <div class="status-highlight-banner">
+      <div class="status-highlight-banner" id="track-status-banner">
         <h2 id="current-status-title">Order Status</h2>
         <p id="current-status-desc">Loading live delivery status...</p>
       </div>
@@ -130,7 +130,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 12px; margin-bottom: 16px;">
           <div>
             <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Order ID</span>
-            <h3 id="display-order-id" style="font-size: 18px; font-weight: 800; color: #0f172a;">#GKS-...</h3>
+            <h3 id="display-order-id" style="font-size: 18px; font-weight: 800; color: #0f172a;">#GSM-...</h3>
           </div>
           <span id="display-order-time" style="font-size: 11px; color: #64748b;">...</span>
         </div>
@@ -149,7 +149,7 @@
             <div class="step-circle">📦</div>
             <div class="step-content">
               <strong>Packing & Bagging</strong>
-              <p>Items packed safely at Guruji Kripa Supermart.</p>
+              <p>Items packed safely at Guruji Supermart.</p>
             </div>
           </div>
 
@@ -184,8 +184,23 @@
           <div id="order-items-list">
             <!-- Injected items -->
           </div>
+
+          <div style="margin-top: 10px; font-size: 12px; color: #475569; display: flex; flex-direction: column; gap: 4px;">
+            <div style="display: flex; justify-content: space-between;">
+              <span>Items Subtotal</span>
+              <span id="track-subtotal">₹0</span>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+              <span>Delivery Fee</span>
+              <span id="track-delivery-fee" style="font-weight: 700; color: #16a34a;">FREE</span>
+            </div>
+            <div id="track-discount-row" style="display: none; justify-content: space-between; color: #16a34a; font-weight: 700;">
+              <span id="track-coupon-label">Coupon Discount</span>
+              <span id="track-discount-amount">−₹0</span>
+            </div>
+          </div>
           
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding-top: 10px; border-top: 1.5px solid #0f172a;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1.5px solid #0f172a;">
             <div>
               <strong style="font-size: 16px; color: #0f172a;">Total Amount</strong>
               <p id="display-payment-info" style="font-size: 11px; color: #64748b;"></p>
@@ -199,7 +214,7 @@
           <a id="btn-wa-inquire" href="#" target="_blank" class="btn-primary-action" style="flex: 1; text-decoration: none; background: #25D366;">
             💬 WhatsApp Store
           </a>
-          <a href="tel:+919818854321" class="btn-primary-action" style="flex: 1; text-decoration: none; background: #1e293b;">
+          <a id="btn-call-store" href="tel:+919818854321" class="btn-primary-action" style="flex: 1; text-decoration: none; background: #1e293b;">
             📞 Call Store
           </a>
         </div>
@@ -209,7 +224,7 @@
     <!-- Phone Number Lookup / Search Section -->
     <div id="track-search-section" class="track-card">
       <h3 style="font-size: 18px; font-weight: 800; margin-bottom: 6px;">🔍 Track Your Society Order</h3>
-      <p style="font-size: 12px; color: #64748b; margin-bottom: 16px;">Enter your 10-digit mobile number to view active & past orders placed with Guruji Kripa Supermart.</p>
+      <p style="font-size: 12px; color: #64748b; margin-bottom: 16px;">Enter your 10-digit mobile number to view active & past orders placed with Guruji Supermart.</p>
 
       <form id="phone-track-form">
         <div class="form-group">
@@ -232,7 +247,7 @@
       <a href="/track">Track Order</a>
       <a href="/admin">Store Admin</a>
     </div>
-    <p><strong>Guruji Kripa Supermart</strong> • Rajnagar Extension, Ghaziabad</p>
+    <p><strong>Guruji Supermart</strong> • Fortune Residency, Rajnagar Extension, Ghaziabad</p>
   </footer>
 
   <script src="/static/js/track.js"></script>

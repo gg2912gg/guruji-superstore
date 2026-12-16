@@ -1,13 +1,17 @@
 import sqlite3
 import os
 import json
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any, Optional
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "store.db")
+IST = timezone(timedelta(hours=5, minutes=30))
+
+def now_ist() -> datetime:
+    return datetime.now(IST)
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -186,9 +190,18 @@ def add_product(data: Dict[str, Any]):
 def update_product(product_id: int, data: Dict[str, Any]):
     conn = get_db()
     cursor = conn.cursor()
+    payload = dict(data)
+    if "stock_quantity" in payload and payload["stock_quantity"] is not None:
+        qty = max(0, int(payload["stock_quantity"]))
+        payload["stock_quantity"] = qty
+        if qty == 0:
+            payload["is_available"] = 0
+        elif "is_available" not in payload:
+            payload["is_available"] = 1
+
     fields = []
     values = []
-    for k, v in data.items():
+    for k, v in payload.items():
         if k in ['name', 'category', 'unit', 'price', 'mrp', 'image_url', 'is_available', 'stock_quantity', 'featured']:
             fields.append(f"{k} = ?")
             values.append(v)
@@ -198,9 +211,10 @@ def update_product(product_id: int, data: Dict[str, Any]):
     values.append(product_id)
     query = f"UPDATE products SET {', '.join(fields)} WHERE id = ?"
     cursor.execute(query, values)
+    updated = cursor.rowcount > 0
     conn.commit()
     conn.close()
-    return True
+    return updated
 
 def delete_product(product_id: int):
     conn = get_db()
@@ -213,12 +227,22 @@ def delete_product(product_id: int):
 def toggle_product_stock(product_id: int):
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("UPDATE products SET is_available = CASE WHEN is_available = 1 THEN 0 ELSE 1 END WHERE id = ?", (product_id,))
-    cursor.execute("SELECT is_available FROM products WHERE id = ?", (product_id,))
+    cursor.execute("SELECT is_available, stock_quantity FROM products WHERE id = ?", (product_id,))
     row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return None
+    new_avail = 0 if row['is_available'] == 1 else 1
+    new_qty = row['stock_quantity']
+    if new_avail == 1 and new_qty <= 0:
+        new_qty = 50
+    cursor.execute(
+        "UPDATE products SET is_available = ?, stock_quantity = ? WHERE id = ?",
+        (new_avail, new_qty, product_id)
+    )
     conn.commit()
     conn.close()
-    return row['is_available'] if row else None
+    return new_avail
 
 # Delivery Tiers Operations
 def get_delivery_tiers():
@@ -370,33 +394,87 @@ def create_order(customer_name: str, phone_number: str, society_name: str, tower
                  coupon_code: str = ""):
     conn = get_db()
     cursor = conn.cursor()
-    
-    date_str = datetime.now().strftime("%y%m%d")
-    cursor.execute("SELECT COUNT(*) as count FROM orders WHERE id LIKE ?", (f"GSM-{date_str}-%",))
-    count = cursor.fetchone()['count'] + 1
-    order_id = f"GSM-{date_str}-{count:03d}"
-    
+
+    validated_items = []
     subtotal = 0.0
     for item in items:
-        subtotal += float(item['price']) * int(item['quantity'])
+        qty = int(item.get('quantity', 0))
+        if qty <= 0:
+            conn.close()
+            raise ValueError("Item quantity must be at least 1")
+
+        pid = item.get('product_id')
+        if pid:
+            cursor.execute("SELECT * FROM products WHERE id = ?", (pid,))
+            prod_row = cursor.fetchone()
+            if not prod_row:
+                conn.close()
+                raise ValueError(f"Product '{item.get('product_name', pid)}' is no longer available")
+            prod = dict(prod_row)
+            if prod['is_available'] == 0 or prod['stock_quantity'] <= 0:
+                conn.close()
+                raise ValueError(f"'{prod['name']}' is currently out of stock. Please remove it from your cart.")
+            if qty > prod['stock_quantity']:
+                conn.close()
+                raise ValueError(f"Only {prod['stock_quantity']} unit(s) left for '{prod['name']}'.")
+
+            unit_price = float(prod['price'])
+            prod_name = prod['name']
+            unit_label = prod['unit']
+        else:
+            unit_price = float(item['price'])
+            prod_name = item['product_name']
+            unit_label = item.get('unit', '')
+
+        line_total = round(unit_price * qty, 2)
+        subtotal += line_total
+        validated_items.append({
+            "product_id": pid or 0,
+            "product_name": prod_name,
+            "unit": unit_label,
+            "price": unit_price,
+            "quantity": qty,
+            "total": line_total
+        })
+
+    subtotal = round(subtotal, 2)
+
+    # Check store min_order_value setting
+    cursor.execute("SELECT value FROM store_settings WHERE key = 'min_order_value'")
+    min_row = cursor.fetchone()
+    min_order_val = float(min_row['value']) if min_row and min_row['value'] else 0.0
+    if min_order_val > 0 and subtotal < min_order_val:
+        needed = round(min_order_val - subtotal, 2)
+        conn.close()
+        raise ValueError(f"Minimum order value is ₹{min_order_val:g}. Please add ₹{needed:g} more to place your order.")
+
+    # Generate collision-safe Order ID using IST date
+    ist_now = now_ist()
+    date_str = ist_now.strftime("%y%m%d")
+    cursor.execute("SELECT id FROM orders WHERE id LIKE ?", (f"GSM-{date_str}-%",))
+    max_seq = 0
+    for r in cursor.fetchall():
+        parts = r['id'].split("-")
+        if len(parts) == 3 and parts[2].isdigit():
+            max_seq = max(max_seq, int(parts[2]))
+    order_id = f"GSM-{date_str}-{max_seq + 1:03d}"
 
     # Delivery fee tier calculation
     tier_info = calculate_delivery_fee(subtotal)
-    delivery_fee = tier_info['fee']
+    delivery_fee = round(float(tier_info['fee']), 2)
 
     # Coupon validation
     discount_amount = 0.0
     applied_coupon = ""
-    if coupon_code.strip():
+    if coupon_code and coupon_code.strip():
         val_result = validate_coupon(coupon_code.strip(), subtotal)
         if val_result['valid']:
-            discount_amount = val_result['discount']
+            discount_amount = round(float(val_result['discount']), 2)
             applied_coupon = coupon_code.strip().upper()
 
-    total_amount = max(0.0, (subtotal + delivery_fee - discount_amount))
-    total_amount = round(total_amount, 2)
-    
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    total_amount = round(max(0.0, (subtotal + delivery_fee - discount_amount)), 2)
+
+    now_str = ist_now.strftime("%Y-%m-%d %H:%M:%S")
     cursor.execute("""
         INSERT INTO orders (id, customer_name, phone_number, society_name, tower, flat_no, 
                             subtotal, delivery_fee, coupon_code, discount_amount, total_amount, 
@@ -405,27 +483,27 @@ def create_order(customer_name: str, phone_number: str, society_name: str, tower
     """, (
         order_id, customer_name.strip(), phone_number.strip(), society_name.strip(), 
         tower.strip(), flat_no.strip(), subtotal, delivery_fee, applied_coupon, discount_amount, total_amount, 
-        payment_method, notes, now_str, now_str
+        payment_method, notes.strip() if notes else "", now_str, now_str
     ))
-    
-    for item in items:
-        line_total = float(item['price']) * int(item['quantity'])
+
+    for item in validated_items:
         cursor.execute("""
             INSERT INTO order_items (order_id, product_id, product_name, unit, price, quantity, total)
             VALUES (?, ?, ?, ?, ?, ?, ?)
         """, (
-            order_id, item.get('product_id', 0), item['product_name'], 
-            item.get('unit', ''), float(item['price']), int(item['quantity']), line_total
+            order_id, item['product_id'], item['product_name'], 
+            item['unit'], item['price'], item['quantity'], item['total']
         ))
-        
-        # Decrement stock
-        if item.get('product_id'):
+
+        # Decrement stock and mark out of stock if quantity reaches 0
+        if item['product_id']:
             cursor.execute("""
                 UPDATE products 
-                SET stock_quantity = MAX(0, stock_quantity - ?) 
+                SET stock_quantity = MAX(0, stock_quantity - ?),
+                    is_available = CASE WHEN MAX(0, stock_quantity - ?) <= 0 THEN 0 ELSE is_available END
                 WHERE id = ?
-            """, (int(item['quantity']), item['product_id']))
-            
+            """, (item['quantity'], item['quantity'], item['product_id']))
+
     conn.commit()
     conn.close()
     return order_id
@@ -469,12 +547,47 @@ def get_all_orders(status: Optional[str] = None, limit: int = 100):
 def update_order_status(order_id: str, new_status: str):
     conn = get_db()
     cursor = conn.cursor()
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    cursor.execute("""
+    cursor.execute("SELECT order_status FROM orders WHERE id = ?", (order_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return False
+
+    old_status = row['order_status']
+    now_str = now_ist().strftime("%Y-%m-%d %H:%M:%S")
+
+    # Restore stock when cancelling an active order
+    if new_status == "CANCELLED" and old_status != "CANCELLED":
+        cursor.execute("SELECT product_id, quantity FROM order_items WHERE order_id = ?", (order_id,))
+        for item_row in cursor.fetchall():
+            if item_row['product_id']:
+                cursor.execute("""
+                    UPDATE products
+                    SET stock_quantity = stock_quantity + ?,
+                        is_available = 1
+                    WHERE id = ?
+                """, (int(item_row['quantity']), item_row['product_id']))
+
+    payment_status_clause = ", payment_status = 'PAID'" if new_status == "DELIVERED" else ""
+    cursor.execute(f"""
         UPDATE orders 
-        SET order_status = ?, updated_at = ? 
+        SET order_status = ?, updated_at = ? {payment_status_clause}
         WHERE id = ?
     """, (new_status, now_str, order_id))
+    conn.commit()
+    conn.close()
+    return True
+
+def delete_order(order_id: str):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT order_status FROM orders WHERE id = ?", (order_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return False
+    cursor.execute("DELETE FROM order_items WHERE order_id = ?", (order_id,))
+    cursor.execute("DELETE FROM orders WHERE id = ?", (order_id,))
     conn.commit()
     conn.close()
     return True
@@ -532,19 +645,33 @@ def update_setting(key: str, value: str):
     conn.close()
     return True
 
+def insert_setting_if_missing(key: str, value: str):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        INSERT OR IGNORE INTO store_settings (key, value) VALUES (?, ?)
+    """, (key, str(value)))
+    conn.commit()
+    conn.close()
+    return True
+
 # Analytics / Stats
 def get_store_stats():
     conn = get_db()
     cursor = conn.cursor()
-    today_str = datetime.now().strftime("%Y-%m-%d")
+    today_str = now_ist().strftime("%Y-%m-%d")
     
-    cursor.execute("SELECT COUNT(*) as total_orders, COALESCE(SUM(total_amount), 0) as total_sales FROM orders WHERE created_at LIKE ?", (f"{today_str}%",))
+    cursor.execute("""
+        SELECT COUNT(*) as total_orders, 
+               COALESCE(SUM(CASE WHEN order_status != 'CANCELLED' THEN total_amount ELSE 0 END), 0) as total_sales 
+        FROM orders WHERE created_at LIKE ?
+    """, (f"{today_str}%",))
     today_data = cursor.fetchone()
     
     cursor.execute("SELECT COUNT(*) as pending_orders FROM orders WHERE order_status IN ('RECEIVED', 'PACKING', 'OUT_FOR_DELIVERY')")
     pending = cursor.fetchone()['pending_orders']
     
-    cursor.execute("SELECT COUNT(*) as total_products, SUM(CASE WHEN is_available = 1 THEN 1 ELSE 0 END) as in_stock_products FROM products")
+    cursor.execute("SELECT COUNT(*) as total_products, SUM(CASE WHEN is_available = 1 AND stock_quantity > 0 THEN 1 ELSE 0 END) as in_stock_products FROM products")
     prod_data = cursor.fetchone()
 
     cursor.execute("SELECT COUNT(*) as active_coupons FROM coupons WHERE is_active = 1")

@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import asyncio
 from datetime import datetime
@@ -156,6 +157,10 @@ async def serve_track():
         return f.read()
 
 # Public APIs
+@app.get("/health")
+async def health_check():
+    return {"status": "ok", "store": "Guruji Supermart"}
+
 @app.get("/api/settings")
 async def get_settings():
     settings = db.get_settings()
@@ -173,7 +178,7 @@ async def get_categories():
     cursor.execute("""
         SELECT category, COUNT(*) as count 
         FROM products 
-        WHERE is_available = 1 
+        WHERE is_available = 1 AND stock_quantity > 0
         GROUP BY category 
         ORDER BY count DESC
     """)
@@ -212,7 +217,8 @@ async def get_delivery_fee(cart_total: float = Query(0.0)):
 async def place_order(order_req: CreateOrderRequest):
     if not order_req.customer_name.strip():
         raise HTTPException(status_code=400, detail="Customer name is required")
-    if not order_req.phone_number.strip() or len(order_req.phone_number.strip()) < 10:
+    phone_digits = re.sub(r"\D", "", order_req.phone_number or "")
+    if len(phone_digits) < 10:
         raise HTTPException(status_code=400, detail="A valid 10-digit mobile number is required")
     if not order_req.society_name.strip():
         raise HTTPException(status_code=400, detail="Society name is required")
@@ -228,17 +234,20 @@ async def place_order(order_req: CreateOrderRequest):
         raise HTTPException(status_code=400, detail="Store is currently closed and not accepting new orders")
 
     items_data = [item.dict() for item in order_req.items]
-    order_id = db.create_order(
-        customer_name=order_req.customer_name,
-        phone_number=order_req.phone_number,
-        society_name=order_req.society_name,
-        tower=order_req.tower,
-        flat_no=order_req.flat_no,
-        items=items_data,
-        payment_method=order_req.payment_method or "COD",
-        notes=order_req.notes or "",
-        coupon_code=order_req.coupon_code or ""
-    )
+    try:
+        order_id = db.create_order(
+            customer_name=order_req.customer_name,
+            phone_number=phone_digits[-10:],
+            society_name=order_req.society_name,
+            tower=order_req.tower,
+            flat_no=order_req.flat_no,
+            items=items_data,
+            payment_method=order_req.payment_method or "COD",
+            notes=order_req.notes or "",
+            coupon_code=order_req.coupon_code or ""
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
     full_order = db.get_order(order_id)
     
@@ -257,19 +266,21 @@ async def place_order(order_req: CreateOrderRequest):
 
 @app.get("/api/orders/{order_id}")
 async def get_order_tracking(order_id: str):
-    order = db.get_order(order_id)
+    order = db.get_order(order_id.strip().upper())
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     return order
 
 @app.get("/api/orders/by-phone/{phone_number}")
 async def get_orders_by_phone(phone_number: str):
-    clean_phone = phone_number.strip().replace(" ", "").replace("-", "")
+    clean_phone = re.sub(r"\D", "", phone_number or "")
+    if len(clean_phone) < 10:
+        return []
     conn = db.get_db()
     cursor = conn.cursor()
     cursor.execute("""
         SELECT * FROM orders 
-        WHERE REPLACE(REPLACE(phone_number, ' ', ''), '-', '') LIKE ? 
+        WHERE REPLACE(REPLACE(REPLACE(phone_number, ' ', ''), '-', ''), '+', '') LIKE ? 
         ORDER BY created_at DESC LIMIT 10
     """, (f"%{clean_phone[-10:]}%",))
     rows = cursor.fetchall()
@@ -303,7 +314,9 @@ async def set_order_status(order_id: str, payload: StatusUpdateRequest):
     if payload.status not in valid_statuses:
         raise HTTPException(status_code=400, detail="Invalid order status")
     
-    db.update_order_status(order_id, payload.status)
+    ok = db.update_order_status(order_id, payload.status)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Order not found")
     updated_order = db.get_order(order_id)
 
     await manager.broadcast({
@@ -314,6 +327,18 @@ async def set_order_status(order_id: str, payload: StatusUpdateRequest):
     })
 
     return {"success": True, "order": updated_order}
+
+@app.delete("/api/admin/orders/{order_id}")
+async def remove_admin_order(order_id: str):
+    ok = db.delete_order(order_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Order not found")
+    await manager.broadcast({
+        "event": "order_status_updated",
+        "order_id": order_id,
+        "new_status": "DELETED"
+    })
+    return {"success": True, "message": f"Order {order_id} deleted"}
 
 @app.post("/api/admin/products")
 async def create_new_product(payload: ProductCreateModel):

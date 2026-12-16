@@ -302,7 +302,7 @@ body {
   background: #ffffff;
   border-bottom: 1px solid var(--border);
   position: sticky;
-  top: 72px;
+  top: 112px;
   z-index: 40;
   box-shadow: 0 2px 4px rgba(8, 37, 76, 0.03);
 }
