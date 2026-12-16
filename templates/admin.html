@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Guruji Supermart | Merchant Control & Dispatch</title>
-  <link rel="stylesheet" href="/static/css/styles.css">
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261216_2">
   <style>
     body { background-color: #f1f5f9; padding-bottom: 40px; }
     .admin-navbar {
@@ -44,6 +44,10 @@
       display: flex;
       gap: 8px;
       overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .admin-nav-bar::-webkit-scrollbar {
+      display: none;
     }
     .admin-nav-tab {
       background: white;
@@ -171,7 +175,7 @@
 
     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
       <span id="ws-status-pill" style="font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 16px; background: #1e293b; color: #94a3b8;">
-        🟡 Connecting...
+        🔒 Locked
       </span>
       <a href="/" target="_blank" class="btn-micro" style="background: #1e293b; color: white; border: 1px solid #475569; text-decoration: none;">
         🌐 View Live Webstore
@@ -648,6 +652,6 @@
     </div>
   </div>
 
-  <script src="/static/js/admin.js"></script>
+  <script src="/static/js/admin.js?v=20261216_2"></script>
 </body>
 </html>

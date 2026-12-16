@@ -15,6 +15,9 @@ let currentStatusFilter = "ALL";
 let currentSocietyFilter = "ALL";
 let adminWebSocket = null;
 let adminPollingTimer = null;
+let wsKeepAliveTimer = null;
+let knownOrderIds = new Set();
+let ordersInitialized = false;
 
 document.addEventListener("DOMContentLoaded", async () => {
   setupTabs();
@@ -68,7 +71,7 @@ function startAdminPolling() {
       fetchOrders();
       fetchStats();
     }
-  }, 10000);
+  }, 8000);
 }
 
 async function refreshOrdersNow() {
@@ -106,12 +109,26 @@ async function loadAdminData() {
     fetchSettings(),
     fetchBuckets()
   ]);
+  updateConnectionBadge();
+}
+
+function updateConnectionBadge() {
+  const wsPill = document.getElementById("ws-status-pill");
+  if (!wsPill) return;
+  if (adminWebSocket && adminWebSocket.readyState === WebSocket.OPEN) {
+    wsPill.innerText = "🟢 Live Alerts ON";
+    wsPill.style.color = "#4ade80";
+  } else {
+    wsPill.innerText = "🟢 Connected • Auto-Sync";
+    wsPill.style.color = "#4ade80";
+  }
 }
 
 // Fetch Stats
 async function fetchStats() {
   try {
     const res = await fetch("/api/admin/stats");
+    if (!res.ok) throw new Error("Stats error");
     adminStats = await res.json();
     document.getElementById("stat-today-sales").innerText = `₹${adminStats.today_sales}`;
     document.getElementById("stat-today-orders").innerText = adminStats.today_orders;
@@ -121,6 +138,11 @@ async function fetchStats() {
     if (couponStat) couponStat.innerText = adminStats.active_coupons || 0;
   } catch (err) {
     console.error("Failed to fetch stats", err);
+    const wsPill = document.getElementById("ws-status-pill");
+    if (wsPill) {
+      wsPill.innerText = "🟡 Reconnecting...";
+      wsPill.style.color = "#fbbf24";
+    }
   }
 }
 
@@ -128,8 +150,20 @@ async function fetchStats() {
 async function fetchOrders() {
   try {
     const res = await fetch("/api/admin/orders");
-    adminOrders = await res.json();
+    if (!res.ok) throw new Error("Orders error");
+    const freshOrders = await res.json();
+    if (ordersInitialized) {
+      const newlyArrived = freshOrders.filter(o => !knownOrderIds.has(o.id) && o.order_status === "RECEIVED");
+      if (newlyArrived.length > 0) {
+        playOrderChime(newlyArrived[0]);
+        showNewOrderToast(newlyArrived[0]);
+      }
+    }
+    knownOrderIds = new Set(freshOrders.map(o => o.id));
+    ordersInitialized = true;
+    adminOrders = freshOrders;
     renderOrders();
+    updateConnectionBadge();
   } catch (err) {
     console.error("Failed to fetch orders", err);
   }
@@ -964,24 +998,37 @@ function setupWebSocket() {
 
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const wsUrl = `${protocol}//${window.location.host}/ws/orders`;
-  const wsPill = document.getElementById("ws-status-pill");
 
   try {
     adminWebSocket = new WebSocket(wsUrl);
 
-    adminWebSocket.onopen = () => {
-      if (wsPill) {
-        wsPill.innerText = "🟢 Live Alerts ON";
-        wsPill.style.color = "#4ade80";
+    const handshakeTimeout = setTimeout(() => {
+      if (adminWebSocket && adminWebSocket.readyState !== WebSocket.OPEN) {
+        updateConnectionBadge();
       }
+    }, 3500);
+
+    adminWebSocket.onopen = () => {
+      clearTimeout(handshakeTimeout);
+      updateConnectionBadge();
+      if (wsKeepAliveTimer) clearInterval(wsKeepAliveTimer);
+      wsKeepAliveTimer = setInterval(() => {
+        if (adminWebSocket && adminWebSocket.readyState === WebSocket.OPEN) {
+          adminWebSocket.send("ping");
+        }
+      }, 25000);
     };
 
     adminWebSocket.onmessage = (event) => {
       try {
         const msg = JSON.parse(event.data);
+        if (msg.event === "pong") return;
         if (msg.event === "new_order") {
-          playOrderChime(msg.order);
-          showNewOrderToast(msg.order);
+          if (msg.order && !knownOrderIds.has(msg.order.id)) {
+            knownOrderIds.add(msg.order.id);
+            playOrderChime(msg.order);
+            showNewOrderToast(msg.order);
+          }
           fetchOrders();
           fetchStats();
           fetchProducts();
@@ -994,20 +1041,24 @@ function setupWebSocket() {
       }
     };
 
+    adminWebSocket.onerror = () => {
+      clearTimeout(handshakeTimeout);
+      updateConnectionBadge();
+    };
+
     adminWebSocket.onclose = () => {
-      if (wsPill) {
-        wsPill.innerText = "🟡 Reconnecting...";
-        wsPill.style.color = "#fbbf24";
+      clearTimeout(handshakeTimeout);
+      if (wsKeepAliveTimer) {
+        clearInterval(wsKeepAliveTimer);
+        wsKeepAliveTimer = null;
       }
       adminWebSocket = null;
-      setTimeout(setupWebSocket, 4000);
+      updateConnectionBadge();
+      setTimeout(setupWebSocket, 10000);
     };
   } catch (err) {
     console.warn("WebSocket not supported", err);
-    if (wsPill) {
-      wsPill.innerText = "🔄 Auto-Polling (10s)";
-      wsPill.style.color = "#93c5fd";
-    }
+    updateConnectionBadge();
   }
 }
 

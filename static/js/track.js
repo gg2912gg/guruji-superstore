@@ -211,16 +211,31 @@ function updateStatusStepper(status) {
 }
 
 // WebSocket Live Updates
+let trackKeepAliveTimer = null;
 function setupWebSocket() {
+  if (trackWebSocket && (trackWebSocket.readyState === WebSocket.OPEN || trackWebSocket.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const wsUrl = `${protocol}//${window.location.host}/ws/orders`;
 
   try {
     trackWebSocket = new WebSocket(wsUrl);
 
+    trackWebSocket.onopen = () => {
+      if (trackKeepAliveTimer) clearInterval(trackKeepAliveTimer);
+      trackKeepAliveTimer = setInterval(() => {
+        if (trackWebSocket && trackWebSocket.readyState === WebSocket.OPEN) {
+          trackWebSocket.send("ping");
+        }
+      }, 25000);
+    };
+
     trackWebSocket.onmessage = (event) => {
       try {
         const msg = JSON.parse(event.data);
+        if (msg.event === "pong") return;
         if (msg.event === "order_status_updated" && msg.order_id === currentOrderId) {
           if (msg.order) {
             renderTrackingDetails(msg.order);
@@ -233,8 +248,17 @@ function setupWebSocket() {
       }
     };
 
+    trackWebSocket.onerror = () => {
+      // Rely safely on periodic polling
+    };
+
     trackWebSocket.onclose = () => {
-      setTimeout(setupWebSocket, 5000);
+      if (trackKeepAliveTimer) {
+        clearInterval(trackKeepAliveTimer);
+        trackKeepAliveTimer = null;
+      }
+      trackWebSocket = null;
+      setTimeout(setupWebSocket, 10000);
     };
   } catch (err) {
     console.warn("WebSocket not supported, relying on polling", err);
