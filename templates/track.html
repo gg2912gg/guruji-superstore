@@ -4,7 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Live Order Tracking | Guruji Supermart</title>
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261216_2">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#08254c">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="/static/images/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="/static/images/favicon.png">
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261216_4">
   <style>
     .track-container {
       max-width: 600px;
@@ -241,6 +247,25 @@
 
   </div>
 
+  <nav class="app-bottom-nav">
+    <a href="/" class="app-nav-item">
+      <span class="app-nav-icon">🏠</span>
+      <span>Store</span>
+    </a>
+    <a href="/track" class="app-nav-item active">
+      <span class="app-nav-icon">📦</span>
+      <span>Track</span>
+    </a>
+    <a href="/" class="app-nav-item">
+      <span class="app-nav-icon">🛒</span>
+      <span>Shop Now</span>
+    </a>
+    <button type="button" class="app-nav-item pwa-install-trigger" data-display="flex" onclick="window.gsmPwa && window.gsmPwa.triggerAppInstall(false)">
+      <span class="app-nav-icon">📲</span>
+      <span>Get App</span>
+    </button>
+  </nav>
+
   <footer class="store-footer">
     <div class="footer-links">
       <a href="/">Home Store</a>
@@ -250,6 +275,7 @@
     <p><strong>Guruji Supermart</strong> • Fortune Residency, Rajnagar Extension, Ghaziabad</p>
   </footer>
 
-  <script src="/static/js/track.js?v=20261216_2"></script>
+  <script src="/static/js/pwa.js?v=20261216_4"></script>
+  <script src="/static/js/track.js?v=20261216_4"></script>
 </body>
 </html>

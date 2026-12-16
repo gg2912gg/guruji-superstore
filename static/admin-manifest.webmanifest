@@ -1,0 +1,26 @@
+{
+  "id": "/admin?source=pwa",
+  "name": "Guruji Merchant Control",
+  "short_name": "Guruji Admin",
+  "description": "Manage live orders, inventory barcode scanning, coupons & delivery tiers for Guruji Supermart.",
+  "start_url": "/admin?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0f1d",
+  "theme_color": "#0a0f1d",
+  "icons": [
+    {
+      "src": "/static/images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

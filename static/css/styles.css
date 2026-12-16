@@ -570,10 +570,117 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  z-index: 99;
+  z-index: 98;
   box-shadow: 0 10px 25px rgba(8, 37, 76, 0.3);
   cursor: pointer;
   animation: slideUp 0.25s ease-out;
+}
+
+@media (max-width: 768px) {
+  body {
+    padding-bottom: 140px;
+  }
+  .mobile-cart-bar {
+    bottom: 68px;
+  }
+}
+
+/* Native-style Mobile App Bottom Navigation */
+.app-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .app-bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 58px;
+    background: #ffffff;
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 16px rgba(8, 37, 76, 0.08);
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    z-index: 95;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+.app-nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-decoration: none;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  position: relative;
+  height: 100%;
+}
+
+.app-nav-item.active {
+  color: var(--primary-navy);
+}
+
+.app-nav-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.app-nav-badge {
+  position: absolute;
+  top: 6px;
+  margin-left: 20px;
+  background: var(--accent-orange);
+  color: white;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 10px;
+  min-width: 16px;
+  text-align: center;
+}
+
+.header-app-btn {
+  background: #08254c;
+  color: #ffffff;
+  border: 1px solid #08254c;
+  padding: 7px 11px;
+  border-radius: 20px;
+  font-size: 11.5px;
+  font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.header-app-btn:hover {
+  background: var(--primary-navy-dark);
+}
+
+@media (max-width: 480px) {
+  .society-badge-pill {
+    padding: 5px 9px;
+    font-size: 11px;
+    max-width: 115px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .header-cart-btn {
+    padding: 7px 11px;
+    font-size: 12px;
+  }
 }
 
 .cart-bar-left {

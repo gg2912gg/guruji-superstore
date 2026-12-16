@@ -34,7 +34,7 @@ app.add_middleware(
 async def add_cache_control_headers(request: Request, call_next):
     response = await call_next(request)
     path = request.url.path
-    if path in ["/", "/admin", "/track"] or path.endswith((".js", ".css", ".html")):
+    if path in ["/", "/admin", "/track", "/sw.js", "/manifest.webmanifest", "/admin-manifest.webmanifest"] or path.endswith((".js", ".css", ".html")):
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
@@ -170,6 +170,32 @@ async def serve_track():
     track_path = os.path.join(TEMPLATES_DIR, "track.html")
     with open(track_path, "r", encoding="utf-8") as f:
         return f.read()
+
+@app.get("/manifest.webmanifest")
+async def serve_manifest():
+    return FileResponse(
+        os.path.join(STATIC_DIR, "manifest.webmanifest"),
+        media_type="application/manifest+json"
+    )
+
+@app.get("/admin-manifest.webmanifest")
+async def serve_admin_manifest():
+    return FileResponse(
+        os.path.join(STATIC_DIR, "admin-manifest.webmanifest"),
+        media_type="application/manifest+json"
+    )
+
+@app.get("/sw.js")
+async def serve_service_worker():
+    return FileResponse(
+        os.path.join(STATIC_DIR, "sw.js"),
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/"}
+    )
+
+@app.get("/favicon.ico")
+async def serve_favicon():
+    return FileResponse(os.path.join(STATIC_DIR, "images", "favicon.png"), media_type="image/png")
 
 # Public APIs
 @app.get("/health")

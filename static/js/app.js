@@ -359,6 +359,17 @@ async function updateCartUI() {
     headerCartCount.innerText = count > 0 ? `(${count}) ₹${subtotal}` : "Cart";
   }
 
+  // Bottom app nav cart badge
+  const bottomBadge = document.getElementById("bottom-nav-cart-badge");
+  if (bottomBadge) {
+    if (count > 0) {
+      bottomBadge.style.display = "inline-block";
+      bottomBadge.innerText = count;
+    } else {
+      bottomBadge.style.display = "none";
+    }
+  }
+
   // Floating mobile bar
   const mobileBar = document.getElementById("mobile-cart-bar");
   if (mobileBar) {

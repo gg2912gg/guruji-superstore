@@ -4,7 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Guruji Supermart | Merchant Control & Dispatch</title>
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261216_2">
+  <link rel="manifest" href="/admin-manifest.webmanifest">
+  <meta name="theme-color" content="#0a0f1d">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="/static/images/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="/static/images/favicon.png">
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261216_4">
   <style>
     body { background-color: #f1f5f9; padding-bottom: 40px; }
     .admin-navbar {
@@ -177,6 +183,9 @@
       <span id="ws-status-pill" style="font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 16px; background: #1e293b; color: #94a3b8;">
         🔒 Locked
       </span>
+      <button type="button" class="btn-micro pwa-install-trigger" data-display="inline-flex" style="background: #ff5722; color: white; cursor: pointer;" onclick="window.gsmPwa && window.gsmPwa.triggerAppInstall(true)">
+        📲 Install Admin App
+      </button>
       <a href="/" target="_blank" class="btn-micro" style="background: #1e293b; color: white; border: 1px solid #475569; text-decoration: none;">
         🌐 View Live Webstore
       </a>
@@ -716,7 +725,8 @@
     </div>
   </div>
 
+  <script src="/static/js/pwa.js?v=20261216_4"></script>
   <script src="/static/js/vendor/html5-qrcode.min.js?v=20261216_3"></script>
-  <script src="/static/js/admin.js?v=20261216_3"></script>
+  <script src="/static/js/admin.js?v=20261216_4"></script>
 </body>
 </html>

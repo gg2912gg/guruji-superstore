@@ -1,0 +1,43 @@
+{
+  "id": "/?source=pwa",
+  "name": "Guruji Supermart - Fortune Residency",
+  "short_name": "Guruji Mart",
+  "description": "5-8 minute flat-to-doorstep grocery, dairy & daily essentials delivery inside Fortune Residency.",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#08254c",
+  "theme_color": "#08254c",
+  "categories": ["shopping", "food", "lifestyle"],
+  "icons": [
+    {
+      "src": "/static/images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Shop Groceries",
+      "short_name": "Shop",
+      "description": "Order daily essentials for 5-8 min delivery",
+      "url": "/",
+      "icons": [{ "src": "/static/images/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Track Order",
+      "short_name": "Track",
+      "description": "Live order status for Fortune Residency",
+      "url": "/track",
+      "icons": [{ "src": "/static/images/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
