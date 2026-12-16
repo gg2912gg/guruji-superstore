@@ -472,7 +472,11 @@ function renderInventoryTable() {
   }
 
   if (searchVal) {
-    filtered = filtered.filter(p => p.name.toLowerCase().includes(searchVal) || p.unit.toLowerCase().includes(searchVal));
+    filtered = filtered.filter(p =>
+      p.name.toLowerCase().includes(searchVal) ||
+      p.unit.toLowerCase().includes(searchVal) ||
+      (p.barcode && p.barcode.toLowerCase().includes(searchVal))
+    );
   }
 
   document.getElementById("inventory-count-badge").innerText = `${filtered.length} products listed`;
@@ -485,7 +489,9 @@ function renderInventoryTable() {
                style="width: 36px; height: 36px; object-fit: cover; border-radius: 6px;">
           <div>
             <strong style="color: #0f172a; font-size: 13px;">${p.name}</strong>
-            <span style="display: block; font-size: 11px; color: #64748b;">${p.category}</span>
+            <span style="display: block; font-size: 11px; color: #64748b;">
+              ${p.category}${p.barcode ? ` • <code style="background:#f1f5f9;padding:1px 5px;border-radius:4px;">${p.barcode}</code>` : ''}
+            </span>
           </div>
         </div>
       </td>
@@ -513,11 +519,61 @@ function renderInventoryTable() {
   `).join("");
 }
 
+function openAddProductModal(prefill) {
+  const form = document.getElementById("new-product-form");
+  if (form) form.reset();
+  document.getElementById("new-prod-stock").value = "50";
+  const badgeEl = document.getElementById("barcode-autofill-badge");
+
+  if (prefill) {
+    document.getElementById("new-prod-barcode").value = prefill.barcode || "";
+    document.getElementById("new-prod-name").value = prefill.name || "";
+    if (prefill.category) document.getElementById("new-prod-cat").value = prefill.category;
+    document.getElementById("new-prod-unit").value = prefill.unit || "";
+    document.getElementById("new-prod-image").value = prefill.image_url || "";
+    if (prefill.price_hint) {
+      document.getElementById("new-prod-mrp").value = prefill.price_hint;
+      document.getElementById("new-prod-price").value = prefill.price_hint;
+    }
+    if (badgeEl) {
+      badgeEl.style.display = "block";
+      badgeEl.innerText = prefill.badgeText || "✨ Auto-filled from barcode! Verify MRP & Selling Price.";
+      badgeEl.style.background = prefill.isWarning ? "#fef3c7" : "#ecfdf5";
+      badgeEl.style.color = prefill.isWarning ? "#92400e" : "#166534";
+      badgeEl.style.borderColor = prefill.isWarning ? "#fcd34d" : "#86efac";
+    }
+  } else if (badgeEl) {
+    badgeEl.style.display = "none";
+  }
+
+  updateNewProductPreview();
+  document.getElementById("new-product-modal").classList.add("open");
+
+  if (prefill && prefill.name) {
+    setTimeout(() => document.getElementById("new-prod-mrp")?.focus(), 150);
+  } else if (prefill && prefill.barcode) {
+    setTimeout(() => document.getElementById("new-prod-name")?.focus(), 150);
+  }
+}
+
+function updateNewProductPreview() {
+  const url = document.getElementById("new-prod-image")?.value.trim();
+  const img = document.getElementById("new-prod-img-preview");
+  if (!img) return;
+  if (url) {
+    img.src = url;
+    img.style.display = "block";
+  } else {
+    img.style.display = "none";
+  }
+}
+
 function openEditProductModal(productId) {
   const p = adminProducts.find(item => item.id === productId);
   if (!p) return;
 
   document.getElementById("edit-prod-id").value = p.id;
+  document.getElementById("edit-prod-barcode").value = p.barcode || "";
   document.getElementById("edit-prod-name").value = p.name;
   document.getElementById("edit-prod-cat").value = p.category;
   document.getElementById("edit-prod-unit").value = p.unit;
@@ -532,6 +588,7 @@ function openEditProductModal(productId) {
 async function submitEditProduct(e) {
   e.preventDefault();
   const id = parseInt(document.getElementById("edit-prod-id").value, 10);
+  const barcode = document.getElementById("edit-prod-barcode")?.value.trim() || "";
   const name = document.getElementById("edit-prod-name").value.trim();
   const category = document.getElementById("edit-prod-cat").value;
   const unit = document.getElementById("edit-prod-unit").value.trim();
@@ -545,6 +602,7 @@ async function submitEditProduct(e) {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        barcode,
         name,
         category,
         unit,
@@ -595,9 +653,21 @@ async function deleteProduct(productId) {
 
 async function submitNewProduct(e) {
   e.preventDefault();
+  await saveNewProduct(false);
+}
+
+async function saveNewProductAndScanNext() {
+  const form = document.getElementById("new-product-form");
+  if (form && !form.reportValidity()) return;
+  await saveNewProduct(true);
+}
+
+async function saveNewProduct(scanNextAfter) {
+  const barcode = document.getElementById("new-prod-barcode")?.value.trim() || "";
   const name = document.getElementById("new-prod-name").value.trim();
   const category = document.getElementById("new-prod-cat").value;
   const unit = document.getElementById("new-prod-unit").value.trim();
+  const stockQty = parseInt(document.getElementById("new-prod-stock")?.value || "50", 10);
   const price = parseFloat(document.getElementById("new-prod-price").value);
   const mrp = parseFloat(document.getElementById("new-prod-mrp").value || price);
   const imageUrl = document.getElementById("new-prod-image").value.trim();
@@ -607,7 +677,15 @@ async function submitNewProduct(e) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        name, category, unit, price, mrp, image_url: imageUrl, is_available: 1, stock_quantity: 50
+        barcode,
+        name,
+        category,
+        unit,
+        price,
+        mrp,
+        image_url: imageUrl,
+        is_available: stockQty > 0 ? 1 : 0,
+        stock_quantity: stockQty
       })
     });
 
@@ -616,10 +694,226 @@ async function submitNewProduct(e) {
       document.getElementById("new-product-form").reset();
       await fetchProducts();
       await fetchStats();
-      alert("Product added successfully!");
+      if (scanNextAfter) {
+        openBarcodeScanner();
+      } else {
+        alert("Product added successfully!");
+      }
+    } else {
+      const errData = await res.json();
+      alert("Error: " + (errData.detail || "Failed to save product"));
     }
   } catch (err) {
     alert("Error: " + err.message);
+  }
+}
+
+// ======================================================
+// Camera Barcode Scanner & Product Auto-Fill
+// ======================================================
+let html5QrScanner = null;
+let isHandlingScan = false;
+let torchOn = false;
+
+function openBarcodeScannerFromModal() {
+  document.getElementById("new-product-modal").classList.remove("open");
+  openBarcodeScanner();
+}
+
+async function openBarcodeScanner() {
+  isHandlingScan = false;
+  torchOn = false;
+  document.getElementById("manual-barcode-input").value = "";
+  document.getElementById("scanner-torch-row").style.display = "none";
+  const statusEl = document.getElementById("scanner-status-msg");
+  statusEl.innerText = "📷 Starting camera... Allow camera permission when asked.";
+  statusEl.style.background = "#eef4fc";
+  statusEl.style.color = "#08254c";
+
+  document.getElementById("barcode-scanner-modal").classList.add("open");
+
+  if (typeof Html5Qrcode === "undefined") {
+    statusEl.innerText = "Camera scanner library loading failed. Type barcode below to lookup.";
+    statusEl.style.background = "#fef2f2";
+    statusEl.style.color = "#b91c1c";
+    return;
+  }
+
+  await stopBarcodeScanner();
+
+  try {
+    const formats = (typeof Html5QrcodeSupportedFormats !== "undefined") ? [
+      Html5QrcodeSupportedFormats.EAN_13,
+      Html5QrcodeSupportedFormats.EAN_8,
+      Html5QrcodeSupportedFormats.UPC_A,
+      Html5QrcodeSupportedFormats.UPC_E,
+      Html5QrcodeSupportedFormats.CODE_128,
+      Html5QrcodeSupportedFormats.QR_CODE
+    ] : undefined;
+
+    html5QrScanner = new Html5Qrcode("barcode-reader", {
+      formatsToSupport: formats,
+      useBarCodeDetectorIfSupported: true,
+      verbose: false
+    });
+
+    await html5QrScanner.start(
+      { facingMode: "environment" },
+      {
+        fps: 12,
+        qrbox: { width: 260, height: 150 },
+        aspectRatio: 1.4
+      },
+      (decodedText) => {
+        if (!isHandlingScan) {
+          handleDetectedBarcode(decodedText);
+        }
+      },
+      () => {}
+    );
+
+    statusEl.innerText = "📦 Hold packet barcode inside the box";
+    statusEl.style.background = "#ecfdf5";
+    statusEl.style.color = "#166534";
+
+    try {
+      const caps = html5QrScanner.getRunningTrackCameraCapabilities();
+      if (caps && caps.torchFeature && caps.torchFeature().isSupported()) {
+        document.getElementById("scanner-torch-row").style.display = "block";
+      }
+    } catch (e) {}
+  } catch (err) {
+    console.warn("Camera start error:", err);
+    statusEl.innerText = "⚠️ Camera unavailable/blocked. Check browser permission or enter barcode below.";
+    statusEl.style.background = "#fef3c7";
+    statusEl.style.color = "#92400e";
+  }
+}
+
+async function stopBarcodeScanner() {
+  if (html5QrScanner) {
+    try {
+      if (html5QrScanner.isScanning) {
+        await html5QrScanner.stop();
+      }
+    } catch (e) {}
+    try {
+      html5QrScanner.clear();
+    } catch (e) {}
+    html5QrScanner = null;
+  }
+  torchOn = false;
+}
+
+async function closeBarcodeScanner() {
+  await stopBarcodeScanner();
+  document.getElementById("barcode-scanner-modal").classList.remove("open");
+}
+
+async function toggleScannerTorch() {
+  if (!html5QrScanner) return;
+  try {
+    const caps = html5QrScanner.getRunningTrackCameraCapabilities();
+    if (caps && caps.torchFeature && caps.torchFeature().isSupported()) {
+      torchOn = !torchOn;
+      await caps.torchFeature().apply(torchOn);
+      const btn = document.getElementById("btn-toggle-torch");
+      if (btn) btn.innerText = torchOn ? "🔦 Turn Flash OFF" : "🔦 Toggle Flash Light";
+    }
+  } catch (e) {
+    console.warn("Torch toggle error:", e);
+  }
+}
+
+function playScanBeep() {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(1150, ctx.currentTime);
+    gain.gain.setValueAtTime(0.25, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.14);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.15);
+  } catch (e) {}
+}
+
+async function handleDetectedBarcode(rawCode) {
+  const code = (rawCode || "").replace(/[^0-9A-Za-z]/g, "").trim();
+  if (!code || code.length < 4) return;
+  isHandlingScan = true;
+  playScanBeep();
+
+  const statusEl = document.getElementById("scanner-status-msg");
+  if (statusEl) {
+    statusEl.innerText = `🔍 Looking up barcode ${code}...`;
+    statusEl.style.background = "#eef4fc";
+    statusEl.style.color = "#08254c";
+  }
+
+  await stopBarcodeScanner();
+  document.getElementById("barcode-scanner-modal").classList.remove("open");
+  await fetchAndPopulateBarcode(code);
+  isHandlingScan = false;
+}
+
+async function lookupManualBarcode(e) {
+  e.preventDefault();
+  const code = document.getElementById("manual-barcode-input").value.trim();
+  if (!code) return;
+  await handleDetectedBarcode(code);
+}
+
+async function lookupBarcodeFromField() {
+  const code = document.getElementById("new-prod-barcode")?.value.trim();
+  if (!code) {
+    alert("Enter a barcode first or tap Scan.");
+    return;
+  }
+  await fetchAndPopulateBarcode(code);
+}
+
+async function fetchAndPopulateBarcode(code) {
+  try {
+    const res = await fetch(`/api/admin/barcode/${encodeURIComponent(code)}`);
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.detail || "Invalid barcode");
+      return;
+    }
+
+    if (data.found_in_inventory && data.product) {
+      document.getElementById("new-product-modal").classList.remove("open");
+      openEditProductModal(data.product.id);
+      setTimeout(() => alert(`Barcode ${data.barcode} is already on your shelf (${data.product.name})! You can edit its Price / MRP / Stock here.`), 120);
+      return;
+    }
+
+    if (data.found_online && data.product) {
+      openAddProductModal({
+        barcode: data.barcode,
+        name: data.product.name,
+        category: data.product.category,
+        unit: data.product.unit,
+        image_url: data.product.image_url,
+        price_hint: data.product.price_hint,
+        badgeText: `✨ Auto-filled (${data.product.source}) for barcode ${data.barcode}! Enter printed MRP & Selling Price.`,
+        isWarning: false
+      });
+    } else {
+      openAddProductModal({
+        barcode: data.barcode,
+        badgeText: `Barcode ${data.barcode} not found online. Enter name & MRP once to save it to your store!`,
+        isWarning: true
+      });
+    }
+  } catch (err) {
+    alert("Barcode lookup failed: " + err.message);
   }
 }
 
@@ -1112,6 +1406,7 @@ function setupEventListeners() {
   document.getElementById("pin-form")?.addEventListener("submit", verifyPin);
   document.getElementById("new-product-form")?.addEventListener("submit", submitNewProduct);
   document.getElementById("edit-product-form")?.addEventListener("submit", submitEditProduct);
+  document.getElementById("manual-barcode-form")?.addEventListener("submit", lookupManualBarcode);
   document.getElementById("new-coupon-form")?.addEventListener("submit", submitNewCoupon);
   document.getElementById("tier-pricing-form")?.addEventListener("submit", saveCustomTiers);
   document.getElementById("bulk-text-form")?.addEventListener("submit", submitBulkText);

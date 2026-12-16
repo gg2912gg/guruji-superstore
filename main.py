@@ -2,6 +2,9 @@ import os
 import re
 import json
 import asyncio
+import urllib.request
+import urllib.error
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import List, Optional, Dict, Any
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Query, Request
@@ -121,6 +124,7 @@ class ProductCreateModel(BaseModel):
     is_available: Optional[int] = 1
     stock_quantity: Optional[int] = 50
     featured: Optional[int] = 0
+    barcode: Optional[str] = ""
 
 class ProductUpdateModel(BaseModel):
     name: Optional[str] = None
@@ -132,6 +136,7 @@ class ProductUpdateModel(BaseModel):
     is_available: Optional[int] = None
     stock_quantity: Optional[int] = None
     featured: Optional[int] = None
+    barcode: Optional[str] = None
 
 class StatusUpdateRequest(BaseModel):
     status: str
@@ -349,6 +354,196 @@ async def remove_admin_order(order_id: str):
         "new_status": "DELETED"
     })
     return {"success": True, "message": f"Order {order_id} deleted"}
+
+def _map_store_category(text_blob: str) -> str:
+    t = (text_blob or "").lower()
+    if any(k in t for k in ["milk", "dairy", "butter", "cheese", "paneer", "curd", "dahi", "yogurt", "bread", "egg", "bun", "pav"]):
+        return "Dairy, Bread & Eggs"
+    if any(k in t for k in ["biscuit", "cookie", "chip", "namkeen", "snack", "noodle", "maggi", "pasta", "chocolate", "wafer", "bhujia", "kurkure", "munch", "cracker", "rusk"]):
+        return "Biscuits & Munchies"
+    if any(k in t for k in ["cola", "soda", "soft drink", "juice", "water", "tea", "coffee", "beverage", "drink", "thums", "sprite", "pepsi", "coke", "frooti", "maaza"]):
+        return "Cold Drinks & Instant Mix"
+    if any(k in t for k in ["soap", "shampoo", "toothpaste", "toothbrush", "diaper", "baby", "lotion", "face wash", "cream", "deodorant", "sanitary", "cosmetic", "oral", "hair"]):
+        return "Personal & Baby Care"
+    if any(k in t for k in ["detergent", "dishwash", "cleaner", "harpic", "surf", "vim", "mop", "garbage", "phenyl", "wash", "laundry", "household"]):
+        return "Cleaning & Household"
+    if any(k in t for k in ["pooja", "agarbatti", "incense", "camphor", "kapoor", "diya", "matchbox", "masala", "spice", "turmeric", "chilli", "cumin"]):
+        return "Pooja Needs & Spices"
+    if any(k in t for k in ["atta", "flour", "wheat", "rice", "basmati", "dal", "lentil", "oil", "ghee", "salt", "sugar", "poha", "suji", "besan"]):
+        return "Daily Staples & Atta"
+    return "Biscuits & Munchies" if "candy" in t else "Daily Staples & Atta"
+
+def _fetch_json_url(url: str, timeout: float = 5.0) -> Optional[Dict[str, Any]]:
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "GurujiSupermart/1.0 (+https://guruji-supermart.onrender.com)"}
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if resp.status == 200:
+                return json.loads(resp.read().decode("utf-8", errors="ignore"))
+    except Exception:
+        return None
+    return None
+
+def _parse_openfacts(url: str, source_name: str) -> Optional[Dict[str, Any]]:
+    data = _fetch_json_url(url)
+    if not data or data.get("status") != 1:
+        return None
+    p = data.get("product") or {}
+    name = (p.get("product_name") or p.get("product_name_en") or p.get("generic_name") or "").strip()
+    brand = (p.get("brands") or "").split(",")[0].strip()
+    brand_norm = re.sub(r"[^a-z0-9]", "", brand.lower())
+    name_norm = re.sub(r"[^a-z0-9]", "", name.lower())
+    if brand and name and brand_norm and brand_norm not in name_norm:
+        full_name = f"{brand} {name.title() if name.islower() else name}"
+    elif name:
+        full_name = name.title() if name.islower() else name
+    else:
+        full_name = brand
+
+    qty = (p.get("quantity") or "").strip()
+    if qty:
+        if qty.replace(".", "", 1).isdigit():
+            unit_u = (p.get("product_quantity_unit") or "g").strip()
+            qty = f"{qty} {unit_u}"
+    elif p.get("product_quantity"):
+        unit_u = (p.get("product_quantity_unit") or "g").strip()
+        qty = f"{p.get('product_quantity')} {unit_u}"
+
+    img = (
+        p.get("image_front_url")
+        or p.get("image_front_small_url")
+        or p.get("image_url")
+        or ""
+    ).strip()
+
+    cats_text = " ".join([
+        full_name,
+        p.get("categories") or "",
+        " ".join(p.get("categories_tags") or [])
+    ])
+    return {
+        "source": source_name,
+        "name": full_name.strip(),
+        "unit": qty.strip(),
+        "category": _map_store_category(cats_text),
+        "image_url": img,
+    }
+
+def _parse_upcitemdb(code: str) -> Optional[Dict[str, Any]]:
+    data = _fetch_json_url(f"https://api.upcitemdb.com/prod/trial/lookup?upc={code}")
+    items = (data or {}).get("items") or []
+    if not items:
+        return None
+    it = items[0]
+    title = (it.get("title") or "").strip()
+    brand = (it.get("brand") or "").strip()
+    if brand and title and brand.lower() not in title.lower():
+        title = f"{brand} {title}"
+    size = (it.get("size") or "").strip()
+    if not size:
+        m_unit = re.search(r"(\d+(?:\.\d+)?\s*(?:ml|l|litre|kg|g|gm|gms|pcs|pack))\b", title, re.IGNORECASE)
+        if m_unit:
+            size = m_unit.group(1)
+    images = it.get("images") or []
+    img = images[0] if images else ""
+    cat_blob = f"{title} {it.get('category') or ''}"
+    return {
+        "source": "UPCitemdb",
+        "name": title,
+        "unit": size,
+        "category": _map_store_category(cat_blob),
+        "image_url": img,
+    }
+
+def lookup_barcode_online(code: str) -> Optional[Dict[str, Any]]:
+    tasks = [
+        lambda: _parse_openfacts(f"https://world.openfoodfacts.org/api/v2/product/{code}.json", "OpenFoodFacts"),
+        lambda: _parse_openfacts(f"https://world.openbeautyfacts.org/api/v2/product/{code}.json", "OpenBeautyFacts"),
+        lambda: _parse_openfacts(f"https://world.openproductsfacts.org/api/v2/product/{code}.json", "OpenProductsFacts"),
+        lambda: _parse_upcitemdb(code),
+    ]
+    results = []
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        futures = [ex.submit(fn) for fn in tasks]
+        for f in futures:
+            try:
+                res = f.result(timeout=6)
+                if res and res.get("name"):
+                    results.append(res)
+            except Exception:
+                pass
+
+    if not results:
+        return None
+
+    # Score candidate results: prefer ones with longer descriptive names + unit + image
+    def _score(item: Dict[str, Any]) -> int:
+        s = len(item.get("name") or "")
+        if item.get("unit"):
+            s += 25
+        if item.get("image_url"):
+            s += 30
+        if item.get("source") == "OpenFoodFacts":
+            s += 10
+        return s
+
+    best = max(results, key=_score)
+    # Borrow missing unit or image_url from other candidates
+    if not best.get("unit"):
+        for r in results:
+            if r.get("unit"):
+                best["unit"] = r["unit"]
+                break
+    if not best.get("image_url"):
+        for r in results:
+            if r.get("image_url"):
+                best["image_url"] = r["image_url"]
+                break
+
+    # Extract optional price hint like '20rs' or 'Rs.20'
+    price_hint = None
+    m_price = re.search(r"(?:rs\.?|₹)\s*(\d+(?:\.\d+)?)|(\d+)\s*rs\b", best["name"], re.IGNORECASE)
+    if m_price:
+        val = m_price.group(1) or m_price.group(2)
+        if val:
+            price_hint = float(val)
+    best["price_hint"] = price_hint
+    if not best.get("unit"):
+        best["unit"] = "1 pack"
+    return best
+
+@app.get("/api/admin/barcode/{code}")
+async def lookup_product_by_barcode(code: str):
+    clean_code = re.sub(r"[^0-9A-Za-z]", "", code or "").strip()
+    if len(clean_code) < 4:
+        raise HTTPException(status_code=400, detail="Please enter or scan a valid barcode")
+
+    existing = db.get_product_by_barcode(clean_code)
+    if existing:
+        return {
+            "found_in_inventory": True,
+            "found_online": True,
+            "barcode": clean_code,
+            "product": existing
+        }
+
+    online_data = await asyncio.to_thread(lookup_barcode_online, clean_code)
+    if online_data:
+        return {
+            "found_in_inventory": False,
+            "found_online": True,
+            "barcode": clean_code,
+            "product": online_data
+        }
+
+    return {
+        "found_in_inventory": False,
+        "found_online": False,
+        "barcode": clean_code,
+        "message": "Barcode not found in public databases. Fill name and MRP once to save it to your store!"
+    }
 
 @app.post("/api/admin/products")
 async def create_new_product(payload: ProductCreateModel):

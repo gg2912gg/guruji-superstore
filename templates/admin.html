@@ -301,9 +301,12 @@
           </select>
         </div>
 
-        <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
           <span id="inventory-count-badge" style="font-size: 12px; color: #64748b; font-weight: 700;"></span>
-          <button class="btn-primary-action" style="padding: 8px 14px; font-size: 13px;" onclick="document.getElementById('new-product-modal').classList.add('open')">
+          <button type="button" class="btn-primary-action" style="width: auto; padding: 8px 14px; font-size: 13px; background: #08254c; box-shadow: none;" onclick="openBarcodeScanner()">
+            📷 Scan Barcode
+          </button>
+          <button type="button" class="btn-primary-action" style="width: auto; padding: 8px 14px; font-size: 13px;" onclick="openAddProductModal()">
             + Add New Product
           </button>
         </div>
@@ -533,6 +536,39 @@
     </div>
   </div>
 
+  <!-- Modal: Barcode Camera Scanner -->
+  <div class="modal-overlay" id="barcode-scanner-modal">
+    <div class="modal-content" style="max-width: 460px;">
+      <div class="modal-header">
+        <div>
+          <h3>📷 Scan Product Barcode</h3>
+          <p style="font-size: 11px; color: #64748b;">Point camera at packet barcode to auto-fill product details</p>
+        </div>
+        <button class="modal-close-btn" onclick="closeBarcodeScanner()">✕</button>
+      </div>
+
+      <div id="barcode-reader" style="width: 100%; border-radius: 14px; overflow: hidden; background: #0f172a; min-height: 220px; position: relative;"></div>
+
+      <div id="scanner-status-msg" style="margin-top: 10px; font-size: 12px; font-weight: 700; color: #08254c; background: #eef4fc; padding: 8px 12px; border-radius: 8px; text-align: center;">
+        📷 Starting camera... Allow camera permission when asked.
+      </div>
+
+      <div id="scanner-torch-row" style="display: none; margin-top: 8px; text-align: center;">
+        <button type="button" id="btn-toggle-torch" class="btn-micro" style="background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; cursor: pointer; padding: 6px 14px;" onclick="toggleScannerTorch()">
+          🔦 Toggle Flash Light
+        </button>
+      </div>
+
+      <form id="manual-barcode-form" style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed #cbd5e1;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: #475569; margin-bottom: 6px;">Or type barcode number manually:</label>
+        <div style="display: flex; gap: 8px;">
+          <input type="text" id="manual-barcode-input" class="form-input" placeholder="e.g. 8901058000290" inputmode="numeric" style="padding: 8px 12px; font-size: 13px;">
+          <button type="submit" class="btn-primary-action" style="width: auto; padding: 8px 16px; font-size: 13px; white-space: nowrap;">🔍 Lookup</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal: Add New Single Product -->
   <div class="modal-overlay" id="new-product-modal">
     <div class="modal-content">
@@ -541,11 +577,26 @@
         <button class="modal-close-btn" onclick="document.getElementById('new-product-modal').classList.remove('open')">✕</button>
       </div>
 
+      <div id="barcode-autofill-badge" style="display: none; background: #ecfdf5; color: #166534; border: 1px solid #86efac; border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 700; margin-bottom: 12px;"></div>
+
       <form id="new-product-form">
         <div class="form-group">
-          <label>Product Name <span class="req">*</span></label>
-          <input type="text" id="new-prod-name" class="form-input" placeholder="e.g. Amul Gold Milk 500ml" required>
+          <label>Barcode (Optional — Auto-filled when scanned)</label>
+          <div style="display: flex; gap: 6px;">
+            <input type="text" id="new-prod-barcode" class="form-input" placeholder="e.g. 8901058000290" style="font-family: monospace;">
+            <button type="button" class="btn-micro" style="background: #08254c; color: white; cursor: pointer; white-space: nowrap; padding: 0 10px;" onclick="openBarcodeScannerFromModal()">📷 Scan</button>
+            <button type="button" class="btn-micro" style="background: #eef4fc; color: #08254c; border: 1px solid #c2d6f0; cursor: pointer; white-space: nowrap; padding: 0 10px;" onclick="lookupBarcodeFromField()">🔍 Lookup</button>
+          </div>
         </div>
+
+        <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 12px;">
+          <img id="new-prod-img-preview" src="https://images.unsplash.com/photo-1542838132-92c53300491e?w=120" style="width: 56px; height: 56px; object-fit: cover; border-radius: 10px; border: 1px solid #e2e8f0; display: none; flex-shrink: 0;">
+          <div class="form-group" style="flex: 1; margin-bottom: 0;">
+            <label>Product Name <span class="req">*</span></label>
+            <input type="text" id="new-prod-name" class="form-input" placeholder="e.g. Amul Gold Milk 500ml" required>
+          </div>
+        </div>
+
         <div class="form-group">
           <label>Category <span class="req">*</span></label>
           <select id="new-prod-cat" class="form-select" required>
@@ -558,25 +609,34 @@
             <option value="Pooja Needs & Spices">Pooja Needs & Spices</option>
           </select>
         </div>
-        <div class="form-group">
-          <label>Unit / Pack Size <span class="req">*</span></label>
-          <input type="text" id="new-prod-unit" class="form-input" placeholder="e.g. 500 ml pouch / 1 kg pack" required>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Unit / Pack Size <span class="req">*</span></label>
+            <input type="text" id="new-prod-unit" class="form-input" placeholder="e.g. 500 ml pouch / 1 kg" required>
+          </div>
+          <div class="form-group">
+            <label>Stock Qty <span class="req">*</span></label>
+            <input type="number" id="new-prod-stock" class="form-input" value="50" min="0" required>
+          </div>
         </div>
         <div class="form-row-2">
           <div class="form-group">
-            <label>Our Selling Price (₹) <span class="req">*</span></label>
-            <input type="number" step="0.5" id="new-prod-price" class="form-input" placeholder="33" required>
+            <label>MRP (₹)</label>
+            <input type="number" step="0.5" id="new-prod-mrp" class="form-input" placeholder="Printed MRP (e.g. 33)">
           </div>
           <div class="form-group">
-            <label>MRP (₹)</label>
-            <input type="number" step="0.5" id="new-prod-mrp" class="form-input" placeholder="33">
+            <label>Our Selling Price (₹) <span class="req">*</span></label>
+            <input type="number" step="0.5" id="new-prod-price" class="form-input" placeholder="Your price (e.g. 32)" required>
           </div>
         </div>
         <div class="form-group">
           <label>Image URL (Optional)</label>
-          <input type="url" id="new-prod-image" class="form-input" placeholder="https://...">
+          <input type="url" id="new-prod-image" class="form-input" placeholder="https://..." oninput="updateNewProductPreview()">
         </div>
-        <button type="submit" class="btn-primary-action" style="margin-top: 10px;">Save Product to Shelf</button>
+        <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;">
+          <button type="submit" class="btn-primary-action" style="flex: 1; min-width: 150px;">Save Product to Shelf</button>
+          <button type="button" class="btn-primary-action" style="flex: 1; min-width: 150px; background: #08254c; box-shadow: none;" onclick="saveNewProductAndScanNext()">💾 Save & Scan Next 📷</button>
+        </div>
       </form>
     </div>
   </div>
@@ -591,6 +651,10 @@
 
       <form id="edit-product-form">
         <input type="hidden" id="edit-prod-id">
+        <div class="form-group">
+          <label>Barcode (Optional)</label>
+          <input type="text" id="edit-prod-barcode" class="form-input" placeholder="e.g. 8901058000290" style="font-family: monospace;">
+        </div>
         <div class="form-group">
           <label>Product Name <span class="req">*</span></label>
           <input type="text" id="edit-prod-name" class="form-input" required>
@@ -619,12 +683,12 @@
         </div>
         <div class="form-row-2">
           <div class="form-group">
-            <label>Selling Price (₹) <span class="req">*</span></label>
-            <input type="number" step="0.5" id="edit-prod-price" class="form-input" required>
-          </div>
-          <div class="form-group">
             <label>MRP (₹)</label>
             <input type="number" step="0.5" id="edit-prod-mrp" class="form-input">
+          </div>
+          <div class="form-group">
+            <label>Selling Price (₹) <span class="req">*</span></label>
+            <input type="number" step="0.5" id="edit-prod-price" class="form-input" required>
           </div>
         </div>
         <div class="form-group">
@@ -652,6 +716,7 @@
     </div>
   </div>
 
-  <script src="/static/js/admin.js?v=20261216_2"></script>
+  <script src="/static/js/vendor/html5-qrcode.min.js?v=20261216_3"></script>
+  <script src="/static/js/admin.js?v=20261216_3"></script>
 </body>
 </html>

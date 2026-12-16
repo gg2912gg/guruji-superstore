@@ -32,6 +32,7 @@ def init_db():
         is_available INTEGER DEFAULT 1,
         stock_quantity INTEGER DEFAULT 50,
         featured INTEGER DEFAULT 0,
+        barcode TEXT DEFAULT '',
         created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
     """)
@@ -131,6 +132,11 @@ def init_db():
     if "discount_amount" not in existing_cols:
         cursor.execute("ALTER TABLE orders ADD COLUMN discount_amount REAL DEFAULT 0.0")
 
+    cursor.execute("PRAGMA table_info(products)")
+    prod_cols = [r["name"] for r in cursor.fetchall()]
+    if "barcode" not in prod_cols:
+        cursor.execute("ALTER TABLE products ADD COLUMN barcode TEXT DEFAULT ''")
+
     conn.commit()
     conn.close()
 
@@ -147,9 +153,9 @@ def get_all_products(category: Optional[str] = None, search: Optional[str] = Non
         query += " AND category = ?"
         params.append(category)
     if search:
-        query += " AND (name LIKE ? OR category LIKE ?)"
+        query += " AND (name LIKE ? OR category LIKE ? OR barcode LIKE ?)"
         term = f"%{search}%"
-        params.extend([term, term])
+        params.extend([term, term, term])
         
     query += " ORDER BY featured DESC, category ASC, name ASC"
     cursor.execute(query, params)
@@ -165,12 +171,23 @@ def get_product(product_id: int):
     conn.close()
     return dict(row) if row else None
 
+def get_product_by_barcode(barcode: str):
+    clean = (barcode or "").strip()
+    if not clean:
+        return None
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM products WHERE barcode = ? LIMIT 1", (clean,))
+    row = cursor.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
 def add_product(data: Dict[str, Any]):
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT INTO products (name, category, unit, price, mrp, image_url, is_available, stock_quantity, featured)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO products (name, category, unit, price, mrp, image_url, is_available, stock_quantity, featured, barcode)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         data['name'],
         data.get('category', 'Daily Staples & Atta'),
@@ -180,7 +197,8 @@ def add_product(data: Dict[str, Any]):
         data.get('image_url', ''),
         int(data.get('is_available', 1)),
         int(data.get('stock_quantity', 50)),
-        int(data.get('featured', 0))
+        int(data.get('featured', 0)),
+        (data.get('barcode') or '').strip()
     ))
     new_id = cursor.lastrowid
     conn.commit()
@@ -198,11 +216,13 @@ def update_product(product_id: int, data: Dict[str, Any]):
             payload["is_available"] = 0
         elif "is_available" not in payload:
             payload["is_available"] = 1
+    if "barcode" in payload and payload["barcode"] is not None:
+        payload["barcode"] = str(payload["barcode"]).strip()
 
     fields = []
     values = []
     for k, v in payload.items():
-        if k in ['name', 'category', 'unit', 'price', 'mrp', 'image_url', 'is_available', 'stock_quantity', 'featured']:
+        if k in ['name', 'category', 'unit', 'price', 'mrp', 'image_url', 'is_available', 'stock_quantity', 'featured', 'barcode']:
             fields.append(f"{k} = ?")
             values.append(v)
     if not fields:
