@@ -29,7 +29,21 @@ document.addEventListener("DOMContentLoaded", async () => {
   setupEventListeners();
   updateCartUI();
   populateSavedUserDetails();
+  startLiveStorefrontRefresh();
 });
+
+function startLiveStorefrontRefresh() {
+  setInterval(async () => {
+    if (document.visibilityState !== "visible") return;
+    await Promise.all([loadCategories(), loadProducts()]);
+  }, 30000);
+
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState === "visible") {
+      await Promise.all([loadCategories(), loadProducts()]);
+    }
+  });
+}
 
 function syncStickyCategoryOffset() {
   const header = document.querySelector(".store-header");

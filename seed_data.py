@@ -142,7 +142,8 @@ def seed():
         "whatsapp_number": "919717812829",
         "delivery_area": "Fortunate Prime, Fortune Residency & Nearby, Rajnagar Extension",
         "delivery_eta": "Instant Delivery",
-        "admin_pin": "2607"
+        "admin_pin": "2607",
+        "google_sheet_url": "https://docs.google.com/spreadsheets/d/10LJEhHJc1agKPYHP5uJgPkxEA4NGIvf8Z5a80Eh0Jjg/edit?usp=sharing"
     }
     for k, v in default_settings.items():
         insert_setting_if_missing(k, v)

@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 import database as db
 import seed_data
+import sheet_sync
 
 # Ensure DB is initialized
 db.init_db()
@@ -173,6 +174,9 @@ class CategoryUpdateModel(BaseModel):
     sort_order: Optional[int] = None
     is_active: Optional[int] = None
 
+class GoogleSheetSyncRequest(BaseModel):
+    sheet_url: Optional[str] = None
+
 # HTML Page Routes
 @app.get("/", response_class=HTMLResponse)
 async def serve_storefront():
@@ -239,6 +243,9 @@ async def get_public_banners():
 
 @app.get("/api/categories")
 async def get_categories():
+    res = await asyncio.to_thread(sheet_sync.maybe_sync_if_stale, 15)
+    if res and res.get("changed"):
+        await manager.broadcast({"event": "inventory_updated", "sync": res})
     rows = db.get_categories(active_only=True)
     return [
         {
@@ -257,6 +264,9 @@ async def list_products(
     search: Optional[str] = None,
     available_only: bool = False
 ):
+    res = await asyncio.to_thread(sheet_sync.maybe_sync_if_stale, 15)
+    if res and res.get("changed"):
+        await manager.broadcast({"event": "inventory_updated", "sync": res})
     return db.get_all_products(category=category, search=search, available_only=available_only)
 
 @app.get("/api/products/{product_id}")
@@ -771,6 +781,44 @@ async def delete_admin_category(cat_id: int, reassign_to: Optional[str] = Query(
     if not ok:
         raise HTTPException(status_code=404, detail=err)
     return {"success": True}
+
+@app.get("/api/admin/google-sheet")
+async def get_google_sheet_status():
+    return {
+        **sheet_sync.get_sync_status(),
+        "sheet_url": sheet_sync.get_configured_sheet_url(),
+    }
+
+@app.post("/api/admin/google-sheet/sync")
+async def trigger_google_sheet_sync(payload: Optional[GoogleSheetSyncRequest] = None):
+    if payload and payload.sheet_url and payload.sheet_url.strip():
+        db.update_setting("google_sheet_url", payload.sheet_url.strip())
+    res = await asyncio.to_thread(sheet_sync.sync_from_google_sheet, True)
+    if res.get("last_status") == "error":
+        raise HTTPException(status_code=400, detail=res.get("last_error") or "Google Sheet sync failed")
+    await manager.broadcast({"event": "inventory_updated", "sync": res})
+    return {"success": True, **res}
+
+@app.post("/api/webhook/google-sheet")
+async def webhook_google_sheet_sync():
+    res = await asyncio.to_thread(sheet_sync.sync_from_google_sheet, True)
+    await manager.broadcast({"event": "inventory_updated", "sync": res})
+    return {"success": True, **res}
+
+async def _google_sheet_sync_loop():
+    await asyncio.sleep(1)
+    while True:
+        try:
+            res = await asyncio.to_thread(sheet_sync.sync_from_google_sheet, False)
+            if res and res.get("changed"):
+                await manager.broadcast({"event": "inventory_updated", "sync": res})
+        except Exception as exc:
+            print("Google Sheet sync loop error:", exc)
+        await asyncio.sleep(15)
+
+@app.on_event("startup")
+async def start_background_tasks():
+    asyncio.create_task(_google_sheet_sync_loop())
 
 # WebSocket Endpoint
 @app.websocket("/ws/orders")

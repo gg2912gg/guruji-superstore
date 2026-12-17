@@ -119,7 +119,8 @@ async function loadAdminData() {
     fetchCoupons(),
     fetchDeliveryTiers(),
     fetchSettings(),
-    fetchBuckets()
+    fetchBuckets(),
+    fetchGoogleSheetStatus()
   ]);
   updateConnectionBadge();
 }
@@ -1714,6 +1715,11 @@ function setupWebSocket() {
         } else if (msg.event === "order_status_updated") {
           fetchOrders();
           fetchStats();
+        } else if (msg.event === "inventory_updated") {
+          fetchProducts();
+          fetchCategories();
+          fetchStats();
+          fetchGoogleSheetStatus();
         }
       } catch (e) {
         console.error("WS error", e);
@@ -2009,6 +2015,59 @@ async function deleteCategoryAdmin(catId) {
     }
   } catch (err) {
     alert("Error deleting category: " + err.message);
+  }
+}
+
+async function fetchGoogleSheetStatus() {
+  try {
+    const res = await fetch("/api/admin/google-sheet");
+    if (!res.ok) return;
+    const data = await res.json();
+    const urlInput = document.getElementById("gsheet-url-input");
+    const openLink = document.getElementById("gsheet-open-link");
+    const badge = document.getElementById("gsheet-sync-status");
+    if (urlInput && !urlInput.matches(":focus") && data.sheet_url) {
+      urlInput.value = data.sheet_url;
+    }
+    if (openLink && data.sheet_url) openLink.href = data.sheet_url;
+    if (badge) {
+      if (data.last_status === "synced") {
+        badge.innerText = `✅ Synced (${data.rows_synced} items • ${data.last_synced_at})`;
+        badge.style.color = "#15803d";
+      } else if (data.last_status === "error") {
+        badge.innerText = `⚠️ ${data.last_error || "Sync error"}`;
+        badge.style.color = "#dc2626";
+      } else {
+        badge.innerText = "⏳ Auto-Sync Ready";
+        badge.style.color = "#08254c";
+      }
+    }
+  } catch (err) {
+    console.error("Failed to fetch Google Sheet status", err);
+  }
+}
+
+async function syncGoogleSheetNow(btn) {
+  const urlInput = document.getElementById("gsheet-url-input");
+  const sheetUrl = urlInput ? urlInput.value.trim() : "";
+  const orig = btn ? btn.innerText : "";
+  if (btn) { btn.disabled = true; btn.innerText = "Syncing..."; }
+  try {
+    const res = await fetch("/api/admin/google-sheet/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sheet_url: sheetUrl || null })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert("Google Sheet Sync Error: " + (data.detail || "Could not sync sheet"));
+    } else {
+      await Promise.all([fetchProducts(), fetchCategories(), fetchStats(), fetchGoogleSheetStatus()]);
+    }
+  } catch (err) {
+    alert("Sync failed: " + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerText = orig; }
   }
 }
 
