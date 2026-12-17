@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Guruji Superstore | No Minimum Order Value • ₹0 Handling Charge • Instant Delivery</title>
   <meta name="description" content="Order daily necessities, dairy & groceries from Guruji Superstore with NO Minimum Order Value, ₹0 Handling Charge (No Hidden Charges), and Instant Delivery for Fortunate Prime, Fortune Residency & nearby.">
-  <link rel="manifest" href="/manifest.webmanifest?v=20261217_4">
+  <link rel="manifest" href="/manifest.webmanifest?v=20261217_5">
   <meta name="theme-color" content="#08254c">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Guruji Superstore">
-  <link rel="apple-touch-icon" href="/static/images/apple-touch-icon.png?v=20261217_4">
-  <link rel="icon" type="image/png" href="/static/images/favicon.png?v=20261217_4">
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261217_4">
+  <link rel="apple-touch-icon" href="/static/images/apple-touch-icon.png?v=20261217_5">
+  <link rel="icon" type="image/png" href="/static/images/favicon.png?v=20261217_5">
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261217_5">
 </head>
 <body>
 
@@ -117,7 +117,40 @@
     <div class="product-grid" id="products-grid">
       <!-- Dynamic products injected here -->
     </div>
+
+    <!-- Bottom Shop-by-Category Section (Quick Browse for Clients) -->
+    <section class="bottom-categories-section" id="bottom-categories-section">
+      <div class="section-header" style="margin-bottom: 10px;">
+        <h3 class="section-title" style="font-size: 16.5px;">📂 Browse Store Categories</h3>
+        <button type="button" class="btn-browse-all-cats" onclick="selectCategory('All', true)">View All Items</button>
+      </div>
+      <div class="bottom-categories-grid" id="bottom-categories-grid">
+        <!-- Dynamic bottom category cards -->
+      </div>
+    </section>
   </main>
+
+  <!-- Desktop / Tablet Floating Bottom Categories Button -->
+  <button type="button" class="desktop-cat-fab" id="desktop-cat-fab" onclick="openCategoriesModal()">
+    <span>📂</span>
+    <span>Categories</span>
+  </button>
+
+  <!-- Categories Drawer / Modal -->
+  <div class="modal-overlay" id="categories-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h3>📂 Browse Categories</h3>
+          <p style="font-size: 11px; color: #5b6b82;">Tap any category to explore varieties &amp; pack sizes</p>
+        </div>
+        <button class="modal-close-btn" onclick="closeCategoriesModal()">✕</button>
+      </div>
+      <div id="categories-modal-grid" class="categories-modal-grid">
+        <!-- Injected interactive category cards -->
+      </div>
+    </div>
+  </div>
 
   <!-- Sticky Bottom Cart Bar (Mobile) -->
   <div class="mobile-cart-bar" id="mobile-cart-bar" style="display: none;" onclick="openCartModal()">
@@ -332,10 +365,14 @@
 
   <!-- Native-style Mobile App Bottom Navigation -->
   <nav class="app-bottom-nav" id="app-bottom-nav">
-    <a href="/" class="app-nav-item active">
+    <a href="/" class="app-nav-item active" onclick="selectCategory('All', true); return false;">
       <span class="app-nav-icon">🏠</span>
       <span>Store</span>
     </a>
+    <button type="button" class="app-nav-item" id="bottom-nav-cats-btn" onclick="openCategoriesModal()">
+      <span class="app-nav-icon">📂</span>
+      <span>Categories</span>
+    </button>
     <a href="/track" class="app-nav-item">
       <span class="app-nav-icon">📦</span>
       <span>Track</span>
@@ -355,6 +392,7 @@
   <footer class="store-footer">
     <div class="footer-links">
       <a href="/">Home Store</a>
+      <a href="javascript:void(0)" onclick="openCategoriesModal()">📂 Categories</a>
       <a href="/track">Track Order</a>
       <a href="javascript:void(0)" class="pwa-install-trigger" data-display="inline" onclick="window.gsmPwa && window.gsmPwa.openInstallPopup()">📲 Download App</a>
       <a id="footer-wa-link" href="https://wa.me/919717812829" target="_blank">💬 WhatsApp (+91-9717812829)</a>
@@ -365,7 +403,7 @@
     <p style="font-size: 11px; margin-top: 6px; opacity: 0.85;">NO Minimum Order Value • ₹0 Handling Charge (No Hidden Charges) • Instant Delivery for Fortunate Prime, Fortune Residency &amp; Others</p>
   </footer>
 
-  <script src="/static/js/pwa.js?v=20261217_4"></script>
-  <script src="/static/js/app.js?v=20261217_4"></script>
+  <script src="/static/js/pwa.js?v=20261217_5"></script>
+  <script src="/static/js/app.js?v=20261217_5"></script>
 </body>
 </html>

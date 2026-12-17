@@ -487,8 +487,9 @@ function renderInventoryTable() {
     <tr>
       <td>
         <div style="display: flex; align-items: center; gap: 10px;">
-          <img src="${p.image_url || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=80'}" 
-               style="width: 36px; height: 36px; object-fit: cover; border-radius: 6px;">
+          <img src="${p.image_url || '/static/images/logo-mark.png'}" 
+               onerror="this.src='/static/images/logo-mark.png'"
+               style="width: 38px; height: 38px; object-fit: contain; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px;">
           <div>
             <strong style="color: #0f172a; font-size: 13px;">${p.name}</strong>
             <span style="display: block; font-size: 11px; color: #64748b;">
@@ -497,9 +498,23 @@ function renderInventoryTable() {
           </div>
         </div>
       </td>
-      <td><span style="font-size: 12px; color: #475569;">${p.unit}</span></td>
-      <td><strong style="color: #0c831f; font-size: 13px;">₹${p.price}</strong></td>
-      <td><span style="color: #94a3b8; font-size: 12px; text-decoration: line-through;">₹${p.mrp}</span></td>
+      <td><span style="font-size: 12px; font-weight: 700; color: #475569;">${p.unit}</span></td>
+      <td>
+        <div style="display: flex; align-items: center; gap: 4px;">
+          <span style="font-size: 12px; color: #64748b;">₹</span>
+          <input type="number" step="0.5" min="0" id="inv-price-${p.id}" value="${p.price}"
+                 style="width: 68px; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12.5px; font-weight: 800; color: #0c831f;"
+                 onkeydown="if(event.key==='Enter'){quickSavePrice(${p.id}, this.closest('tr').querySelector('.btn-quick-save'));}">
+        </div>
+      </td>
+      <td>
+        <div style="display: flex; align-items: center; gap: 4px;">
+          <span style="font-size: 12px; color: #64748b;">₹</span>
+          <input type="number" step="0.5" min="0" id="inv-mrp-${p.id}" value="${p.mrp}"
+                 style="width: 68px; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12.5px; font-weight: 700; color: #334155;"
+                 onkeydown="if(event.key==='Enter'){quickSavePrice(${p.id}, this.closest('tr').querySelector('.btn-quick-save'));}">
+        </div>
+      </td>
       <td>
         <button class="btn-micro" 
                 style="background: ${p.is_available && p.stock_quantity > 0 ? '#dcfce7' : '#fee2e2'}; color: ${p.is_available && p.stock_quantity > 0 ? '#166534' : '#991b1b'}; font-weight: 700; cursor: pointer;"
@@ -508,17 +523,51 @@ function renderInventoryTable() {
         </button>
       </td>
       <td>
-        <div style="display: flex; gap: 6px;">
+        <div style="display: flex; gap: 5px;">
+          <button class="btn-micro btn-quick-save" style="background: #dcfce7; color: #166534; border: 1px solid #86efac; cursor: pointer;" onclick="quickSavePrice(${p.id}, this)">
+            💾 Save
+          </button>
           <button class="btn-micro" style="background: #eef4fc; color: #08254c; border: 1px solid #c2d6f0; cursor: pointer;" onclick="openEditProductModal(${p.id})">
             ✏️ Edit
           </button>
           <button class="btn-micro" style="background: #fee2e2; color: #dc2626; cursor: pointer;" onclick="deleteProduct(${p.id})">
-            🗑️ Delete
+            🗑️
           </button>
         </div>
       </td>
     </tr>
   `).join("");
+}
+
+async function quickSavePrice(productId, btn) {
+  const priceEl = document.getElementById(`inv-price-${productId}`);
+  const mrpEl = document.getElementById(`inv-mrp-${productId}`);
+  const price = parseFloat(priceEl?.value);
+  const mrp = parseFloat(mrpEl?.value);
+  if (isNaN(price) || price < 0) {
+    alert("Enter a valid Selling Price");
+    return;
+  }
+  const finalMrp = (!isNaN(mrp) && mrp > 0) ? mrp : price;
+  const origText = btn ? btn.innerText : "💾 Save";
+  if (btn) { btn.disabled = true; btn.innerText = "Saving..."; }
+  try {
+    const res = await fetch(`/api/admin/products/${productId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ price, mrp: finalMrp })
+    });
+    if (!res.ok) throw new Error("Failed");
+    const prod = adminProducts.find(x => x.id === productId);
+    if (prod) { prod.price = price; prod.mrp = finalMrp; }
+    if (btn) {
+      btn.innerText = "✅ Saved";
+      setTimeout(() => { btn.disabled = false; btn.innerText = origText; }, 1200);
+    }
+  } catch (err) {
+    alert("Failed to update price: " + err.message);
+    if (btn) { btn.disabled = false; btn.innerText = origText; }
+  }
 }
 
 function openAddProductModal(prefill) {

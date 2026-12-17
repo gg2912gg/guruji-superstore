@@ -396,21 +396,21 @@ async def remove_admin_order(order_id: str):
 
 def _map_store_category(text_blob: str) -> str:
     t = (text_blob or "").lower()
+    if "haldiram" in t or any(k in t for k in ["bhujia", "namkeen", "moong dal", "khatta meetha", "navrattan", "chiwda", "bhel"]):
+        return "Haldiram's Namkeen"
+    if any(k in t for k in ["cola", "soda", "soft drink", "juice", "water", "beverage", "drink", "thums", "sprite", "pepsi", "coke", "frooti", "maaza", "limca", "fanta", "mirinda", "7up", "dew", "sting", "red bull"]):
+        return "Cold Drinks & Juices"
     if any(k in t for k in ["milk", "dairy", "butter", "cheese", "paneer", "curd", "dahi", "yogurt", "bread", "egg", "bun", "pav"]):
-        return "Dairy, Bread & Eggs"
-    if any(k in t for k in ["biscuit", "cookie", "chip", "namkeen", "snack", "noodle", "maggi", "pasta", "chocolate", "wafer", "bhujia", "kurkure", "munch", "cracker", "rusk"]):
-        return "Biscuits & Munchies"
-    if any(k in t for k in ["cola", "soda", "soft drink", "juice", "water", "tea", "coffee", "beverage", "drink", "thums", "sprite", "pepsi", "coke", "frooti", "maaza"]):
-        return "Cold Drinks & Instant Mix"
-    if any(k in t for k in ["soap", "shampoo", "toothpaste", "toothbrush", "diaper", "baby", "lotion", "face wash", "cream", "deodorant", "sanitary", "cosmetic", "oral", "hair"]):
-        return "Personal & Baby Care"
-    if any(k in t for k in ["detergent", "dishwash", "cleaner", "harpic", "surf", "vim", "mop", "garbage", "phenyl", "wash", "laundry", "household"]):
-        return "Cleaning & Household"
+        return "Dairy & Bread"
+    if any(k in t for k in ["biscuit", "cookie", "chip", "snack", "noodle", "maggi", "pasta", "chocolate", "wafer", "kurkure", "munch", "cracker", "rusk", "oreo", "parle", "lays"]):
+        return "Biscuits, Chips & Noodles"
+    if any(k in t for k in ["soap", "shampoo", "toothpaste", "toothbrush", "diaper", "baby", "lotion", "face wash", "cream", "deodorant", "sanitary", "cosmetic", "oral", "hair", "detergent", "dishwash", "cleaner", "harpic", "surf", "vim", "mop", "garbage", "phenyl", "wash", "laundry", "household", "dettol", "lizol", "colgate", "lifebuoy"]):
+        return "Cleaning & Personal Care"
     if any(k in t for k in ["pooja", "agarbatti", "incense", "camphor", "kapoor", "diya", "matchbox", "masala", "spice", "turmeric", "chilli", "cumin"]):
         return "Pooja Needs & Spices"
-    if any(k in t for k in ["atta", "flour", "wheat", "rice", "basmati", "dal", "lentil", "oil", "ghee", "salt", "sugar", "poha", "suji", "besan"]):
-        return "Daily Staples & Atta"
-    return "Biscuits & Munchies" if "candy" in t else "Daily Staples & Atta"
+    if any(k in t for k in ["atta", "flour", "wheat", "rice", "basmati", "dal", "lentil", "oil", "ghee", "salt", "sugar", "poha", "suji", "besan", "tea", "coffee", "nescafe"]):
+        return "Daily Staples, Oil & Tea"
+    return "Daily Staples, Oil & Tea"
 
 def _fetch_json_url(url: str, timeout: float = 5.0) -> Optional[Dict[str, Any]]:
     try:

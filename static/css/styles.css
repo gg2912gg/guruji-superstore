@@ -720,8 +720,9 @@ body {
 
 .product-img-box {
   width: 100%;
-  height: 135px;
-  background: #f8fafc;
+  height: 140px;
+  background: #ffffff;
+  border: 1px solid #f1f5f9;
   border-radius: 10px;
   overflow: hidden;
   position: relative;
@@ -734,7 +735,8 @@ body {
 .product-img-box img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  padding: 6px;
   transition: transform 0.35s;
 }
 
@@ -965,6 +967,170 @@ body {
   border-radius: 10px;
   min-width: 16px;
   text-align: center;
+}
+
+/* Pack Size Variant Selector Pills inside Product Cards */
+.variant-pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 4px 0 10px 0;
+}
+
+.variant-pill {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.variant-pill:hover {
+  border-color: var(--primary-navy);
+  color: var(--primary-navy);
+}
+
+.variant-pill.active {
+  background: var(--primary-navy);
+  color: #ffffff;
+  border-color: var(--primary-navy);
+  box-shadow: 0 2px 6px rgba(8, 37, 76, 0.22);
+}
+
+.variant-pill.in-cart {
+  border-color: var(--accent-orange);
+}
+
+/* Bottom Categories Grid & Floating Categories Pill */
+.bottom-categories-section {
+  margin-top: 28px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-browse-all-cats {
+  background: var(--primary-navy-light);
+  color: var(--primary-navy);
+  border: 1px solid #c2d6f0;
+  border-radius: 16px;
+  padding: 5px 12px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.bottom-categories-grid,
+.categories-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .bottom-categories-grid,
+  .categories-modal-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+}
+
+.bottom-cat-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: #ffffff;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.18s;
+}
+
+.bottom-cat-card:hover {
+  border-color: var(--primary-navy);
+  background: #f8fbff;
+}
+
+.bottom-cat-card.active {
+  border-color: var(--accent-orange);
+  background: #fff7f3;
+}
+
+.bottom-cat-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  font-size: 20px;
+}
+
+.bottom-cat-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 2px;
+  background: #ffffff;
+}
+
+.bottom-cat-info strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 850;
+  color: var(--primary-navy);
+  line-height: 1.2;
+}
+
+.bottom-cat-info span {
+  display: block;
+  font-size: 10.5px;
+  color: #64748b;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.desktop-cat-fab {
+  position: fixed;
+  bottom: 20px;
+  left: 20px;
+  z-index: 85;
+  background: var(--primary-navy);
+  color: #ffffff;
+  border: 2px solid rgba(255, 87, 34, 0.75);
+  border-radius: 26px;
+  padding: 10px 18px;
+  font-size: 13px;
+  font-weight: 850;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(8, 37, 76, 0.28);
+  transition: transform 0.2s;
+}
+
+.desktop-cat-fab:hover {
+  transform: translateY(-2px);
+}
+
+@media (max-width: 768px) {
+  .desktop-cat-fab {
+    display: none;
+  }
 }
 
 .header-app-btn {

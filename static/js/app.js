@@ -12,6 +12,7 @@ const state = {
   appliedCoupon: null, // { code, discount, title, terms }
   activeCategory: "All",
   searchQuery: "",
+  selectedVariants: {},
   selectedSociety: (localStorage.getItem("gsm_society") === "Fortune Prime" ? "Fortunate Prime" : localStorage.getItem("gsm_society")) || "Fortunate Prime",
   cart: JSON.parse(localStorage.getItem("gsm_cart") || "{}")
 };
@@ -270,41 +271,132 @@ async function loadCategories() {
   }
 }
 
+function escHtml(str) {
+  return String(str ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+const CATEGORY_ICON_MAP = {
+  "Haldiram's Namkeen": "🥨",
+  "Cold Drinks & Juices": "🥤",
+  "Dairy & Bread": "🥛",
+  "Biscuits, Chips & Noodles": "🍪",
+  "Daily Staples, Oil & Tea": "🌾",
+  "Cleaning & Personal Care": "🧼",
+  "Dairy, Bread & Eggs": "🥛",
+  "Daily Staples & Atta": "🌾",
+  "Biscuits & Munchies": "🍿",
+  "Cold Drinks & Instant Mix": "🥤",
+  "Cleaning & Household": "🧼",
+  "Personal & Baby Care": "🧴",
+  "Pooja Needs & Spices": "🪔"
+};
+
 function renderCategories() {
   const container = document.getElementById("category-bar");
   if (!container) return;
 
   let html = `
-    <button class="cat-pill ${state.activeCategory === 'All' ? 'active' : ''}" onclick="selectCategory('All')">
+    <button class="cat-pill ${state.activeCategory === 'All' ? 'active' : ''}" data-category="All" onclick="selectCategory(this.dataset.category)">
       ⚡ All Items
     </button>
   `;
 
-  const iconMap = {
-    "Dairy, Bread & Eggs": "🥛",
-    "Daily Staples & Atta": "🌾",
-    "Biscuits & Munchies": "🍿",
-    "Cold Drinks & Instant Mix": "🥤",
-    "Cleaning & Household": "🧼",
-    "Personal & Baby Care": "🧴",
-    "Pooja Needs & Spices": "🪔"
-  };
-
   state.categories.forEach(cat => {
-    const icon = iconMap[cat.category] || "🛍️";
+    const icon = CATEGORY_ICON_MAP[cat.category] || "🛍️";
     html += `
-      <button class="cat-pill ${state.activeCategory === cat.category ? 'active' : ''}" onclick="selectCategory('${cat.category}')">
-        ${icon} ${cat.category}
+      <button class="cat-pill ${state.activeCategory === cat.category ? 'active' : ''}" data-category="${escHtml(cat.category)}" onclick="selectCategory(this.dataset.category)">
+        ${icon} ${escHtml(cat.category)}
       </button>
     `;
   });
 
   container.innerHTML = html;
+  renderBottomCategories();
+  renderCategoriesModal();
 }
 
-function selectCategory(catName) {
+function getCategoryCardsData() {
+  const cards = [{
+    category: "All",
+    icon: "⚡",
+    count: state.products.length,
+    thumb: state.products[0]?.image_url || ""
+  }];
+  state.categories.forEach(cat => {
+    const firstProd = state.products.find(p => p.category === cat.category && p.image_url);
+    cards.push({
+      category: cat.category,
+      icon: CATEGORY_ICON_MAP[cat.category] || "🛍️",
+      count: cat.count,
+      thumb: firstProd ? firstProd.image_url : ""
+    });
+  });
+  return cards;
+}
+
+function buildCategoryCardHtml(item) {
+  const isActive = state.activeCategory === item.category;
+  const label = item.category === "All" ? "All Products" : item.category;
+  const sub = `${item.count} ${item.count === 1 ? "pack" : "packs"}`;
+  return `
+    <button type="button" class="bottom-cat-card ${isActive ? 'active' : ''}" data-category="${escHtml(item.category)}" onclick="selectCategory(this.dataset.category, true)">
+      <div class="bottom-cat-thumb">
+        ${item.thumb ? `<img src="${escHtml(item.thumb)}" alt="${escHtml(label)}" loading="lazy">` : item.icon}
+      </div>
+      <div class="bottom-cat-info">
+        <strong>${item.icon} ${escHtml(label)}</strong>
+        <span>${sub}</span>
+      </div>
+    </button>
+  `;
+}
+
+function renderBottomCategories() {
+  const grid = document.getElementById("bottom-categories-grid");
+  if (!grid) return;
+  const cards = getCategoryCardsData();
+  grid.innerHTML = cards.map(buildCategoryCardHtml).join("");
+}
+
+function renderCategoriesModal() {
+  const grid = document.getElementById("categories-modal-grid");
+  if (!grid) return;
+  const cards = getCategoryCardsData();
+  grid.innerHTML = cards.map(buildCategoryCardHtml).join("");
+}
+
+function openCategoriesModal() {
+  renderCategoriesModal();
+  document.getElementById("categories-modal")?.classList.add("open");
+}
+
+function closeCategoriesModal() {
+  document.getElementById("categories-modal")?.classList.remove("open");
+}
+
+function selectCategory(catName, shouldScroll = false) {
   state.activeCategory = catName;
+  const titleEl = document.getElementById("section-title");
+  if (titleEl) {
+    titleEl.innerText = catName === "All" ? "Daily Necessities & Fresh Groceries" : catName;
+  }
   renderCategories();
+  renderProducts();
+  closeCategoriesModal();
+
+  if (shouldScroll) {
+    const bar = document.querySelector(".category-bar-wrapper");
+    const header = document.querySelector(".store-header");
+    if (bar) {
+      const offset = header ? header.offsetHeight : 0;
+      const top = bar.getBoundingClientRect().top + window.scrollY - offset;
+      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    }
+  }
+}
+
+function selectVariant(groupKey, productId) {
+  state.selectedVariants[groupKey] = productId;
   renderProducts();
 }
 
@@ -339,12 +431,23 @@ function renderProducts() {
     );
   }
 
+  // Group different pack sizes of the same product cleanly under one card with pack selector pills
+  const groupMap = new Map();
+  filtered.forEach(p => {
+    const gKey = `${p.name.trim().toLowerCase()}||${p.category}`;
+    if (!groupMap.has(gKey)) {
+      groupMap.set(gKey, { key: gKey, name: p.name, category: p.category, variants: [] });
+    }
+    groupMap.get(gKey).variants.push(p);
+  });
+  const groups = Array.from(groupMap.values());
+
   const countEl = document.getElementById("item-count-label");
   if (countEl) {
-    countEl.innerText = `${filtered.length} products available`;
+    countEl.innerText = `${groups.length} items (${filtered.length} packs)`;
   }
 
-  if (filtered.length === 0) {
+  if (groups.length === 0) {
     const cleanWa = (state.settings.whatsapp_number || "919717812829").replace(/\D/g, "");
     const rawPhone = state.settings.store_phone || "+91-9717812829";
     if (state.products.length === 0) {
@@ -374,27 +477,49 @@ function renderProducts() {
     return;
   }
 
-  container.innerHTML = filtered.map(p => {
+  container.innerHTML = groups.map(grp => {
+    const vars = grp.variants;
+    const savedId = state.selectedVariants[grp.key];
+    let p = savedId ? vars.find(v => v.id === savedId) : null;
+    if (!p) {
+      p = vars.find(v => {
+        const ci = state.cart[v.id] || state.cart[String(v.id)];
+        return ci && ci.quantity > 0;
+      }) || vars.find(v => v.is_available !== 0 && v.stock_quantity > 0) || vars[0];
+    }
+
     const cartItem = state.cart[p.id] || state.cart[String(p.id)];
     const qty = cartItem && cartItem.quantity > 0 ? cartItem.quantity : 0;
     const isOutOfStock = p.is_available === 0 || p.stock_quantity <= 0;
     const hasDiscount = p.mrp > p.price;
     const discountPercent = hasDiscount ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
 
+    const unitBlock = vars.length > 1
+      ? `<div class="variant-pills-row">
+          ${vars.map(v => {
+            const vc = state.cart[v.id] || state.cart[String(v.id)];
+            const vQty = vc && vc.quantity > 0 ? vc.quantity : 0;
+            const activeCls = v.id === p.id ? "active" : "";
+            const inCartCls = vQty > 0 ? "in-cart" : "";
+            return `<button type="button" class="variant-pill ${activeCls} ${inCartCls}" data-group="${escHtml(grp.key)}" data-pid="${v.id}" onclick="selectVariant(this.dataset.group, Number(this.dataset.pid))">${escHtml(v.unit)}${vQty > 0 ? ` (${vQty})` : ""}</button>`;
+          }).join("")}
+         </div>`
+      : `<span class="product-unit">${escHtml(p.unit)}</span>`;
+
     return `
       <div class="product-card ${isOutOfStock ? 'out-of-stock' : ''}">
         <div class="product-img-box">
-          <img src="${p.image_url || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=300&auto=format&fit=crop&q=80'}" 
-               alt="${p.name}" 
+          <img src="${escHtml(p.image_url || '/static/images/logo-mark.png')}" 
+               alt="${escHtml(p.name)} - ${escHtml(p.unit)}" 
                loading="lazy" 
-               onerror="this.src='https://images.unsplash.com/photo-1542838132-92c53300491e?w=300&auto=format&fit=crop&q=80'">
+               onerror="this.src='/static/images/logo-mark.png'">
           ${hasDiscount ? `<span class="badge-discount">${discountPercent}% OFF</span>` : ''}
           <span class="badge-fast">⚡ Instant</span>
         </div>
 
         <div class="product-info">
-          <h4 class="product-title" title="${p.name}">${p.name}</h4>
-          <span class="product-unit">${p.unit}</span>
+          <h4 class="product-title" title="${escHtml(p.name)}">${escHtml(p.name)}</h4>
+          ${unitBlock}
 
           <div class="product-bottom">
             <div class="product-price-box">
@@ -983,11 +1108,20 @@ function setupEventListeners() {
   if (orderForm) {
     orderForm.addEventListener("submit", submitOrder);
   }
+
+  const catModal = document.getElementById("categories-modal");
+  if (catModal) {
+    catModal.addEventListener("click", (e) => {
+      if (e.target === catModal) closeCategoriesModal();
+    });
+  }
 }
 
 function resetSearch() {
   state.searchQuery = "";
   state.activeCategory = "All";
+  const titleEl = document.getElementById("section-title");
+  if (titleEl) titleEl.innerText = "Daily Necessities & Fresh Groceries";
   const searchInput = document.getElementById("search-input");
   if (searchInput) searchInput.value = "";
   const clearBtn = document.getElementById("search-clear-btn");
