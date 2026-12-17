@@ -599,9 +599,123 @@ async function quickSavePrice(productId, btn) {
   }
 }
 
+let pendingNewProdDataUrl = "";
+let pendingEditProdDataUrl = "";
+
+function compressImageFileToDataUrl(file, maxDim = 560, quality = 0.85) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image file"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image file"));
+      img.onload = () => {
+        const longest = Math.max(img.width, img.height);
+        const scale = longest > maxDim ? (maxDim / longest) : 1;
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function getProductPhotoState(mode) {
+  const isNew = mode === "new";
+  return {
+    isNew,
+    fileEl: document.getElementById(isNew ? "new-prod-file" : "edit-prod-file"),
+    urlEl: document.getElementById(isNew ? "new-prod-image" : "edit-prod-image"),
+    previewEl: document.getElementById(isNew ? "new-prod-img-preview" : "edit-prod-img-preview"),
+    statusEl: document.getElementById(isNew ? "new-prod-file-status" : "edit-prod-file-status")
+  };
+}
+
+function updateProductPreview(mode) {
+  const { isNew, urlEl, previewEl, statusEl } = getProductPhotoState(mode);
+  const dataUrl = isNew ? pendingNewProdDataUrl : pendingEditProdDataUrl;
+  const activeSrc = dataUrl || (urlEl ? urlEl.value.trim() : "");
+  if (previewEl) {
+    if (activeSrc) {
+      previewEl.src = activeSrc;
+      previewEl.style.display = "block";
+    } else {
+      previewEl.style.display = "none";
+    }
+  }
+  if (statusEl) {
+    if (dataUrl) {
+      const approxKb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+      statusEl.innerText = `✅ Uploaded photo ready (~${approxKb} KB)`;
+      statusEl.style.color = "#166534";
+    } else if (urlEl && urlEl.value.trim()) {
+      statusEl.innerText = "🔗 Using image URL / path below";
+      statusEl.style.color = "#08254c";
+    } else {
+      statusEl.innerText = "Choose from camera/gallery or paste a link below";
+      statusEl.style.color = "#64748b";
+    }
+  }
+}
+
+function onProductImageUrlInput(mode) {
+  if (mode === "new") pendingNewProdDataUrl = "";
+  else pendingEditProdDataUrl = "";
+  const { fileEl } = getProductPhotoState(mode);
+  if (fileEl) fileEl.value = "";
+  updateProductPreview(mode);
+}
+
+function clearProductPhoto(mode) {
+  if (mode === "new") pendingNewProdDataUrl = "";
+  else pendingEditProdDataUrl = "";
+  const { fileEl, urlEl } = getProductPhotoState(mode);
+  if (fileEl) fileEl.value = "";
+  if (urlEl) {
+    urlEl.value = "";
+    urlEl.placeholder = "https://... or /static/images/products/...";
+  }
+  updateProductPreview(mode);
+}
+
+async function handleProductFileSelect(mode, e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const { statusEl, urlEl } = getProductPhotoState(mode);
+  if (statusEl) {
+    statusEl.innerText = "⏳ Optimizing photo...";
+    statusEl.style.color = "#b45309";
+  }
+  try {
+    const dataUrl = await compressImageFileToDataUrl(file, 560, 0.85);
+    if (mode === "new") pendingNewProdDataUrl = dataUrl;
+    else pendingEditProdDataUrl = dataUrl;
+    if (urlEl) {
+      urlEl.value = "";
+      urlEl.placeholder = "Uploaded photo attached (or paste URL to replace)";
+    }
+    updateProductPreview(mode);
+  } catch (err) {
+    alert("Could not process photo: " + err.message);
+    updateProductPreview(mode);
+  }
+}
+
 function openAddProductModal(prefill) {
   const form = document.getElementById("new-product-form");
   if (form) form.reset();
+  pendingNewProdDataUrl = "";
+  const newUrlEl = document.getElementById("new-prod-image");
+  if (newUrlEl) newUrlEl.placeholder = "https://... or /static/images/products/...";
   document.getElementById("new-prod-stock").value = "50";
   const badgeEl = document.getElementById("barcode-autofill-badge");
 
@@ -626,7 +740,7 @@ function openAddProductModal(prefill) {
     badgeEl.style.display = "none";
   }
 
-  updateNewProductPreview();
+  updateProductPreview("new");
   document.getElementById("new-product-modal").classList.add("open");
 
   if (prefill && prefill.name) {
@@ -637,15 +751,7 @@ function openAddProductModal(prefill) {
 }
 
 function updateNewProductPreview() {
-  const url = document.getElementById("new-prod-image")?.value.trim();
-  const img = document.getElementById("new-prod-img-preview");
-  if (!img) return;
-  if (url) {
-    img.src = url;
-    img.style.display = "block";
-  } else {
-    img.style.display = "none";
-  }
+  updateProductPreview("new");
 }
 
 function openEditProductModal(productId) {
@@ -660,7 +766,25 @@ function openEditProductModal(productId) {
   document.getElementById("edit-prod-stock").value = p.stock_quantity;
   document.getElementById("edit-prod-price").value = p.price;
   document.getElementById("edit-prod-mrp").value = p.mrp;
-  document.getElementById("edit-prod-image").value = p.image_url || "";
+
+  const fileEl = document.getElementById("edit-prod-file");
+  if (fileEl) fileEl.value = "";
+  const editUrlEl = document.getElementById("edit-prod-image");
+  const rawImg = p.image_url || "";
+  if (rawImg.startsWith("data:image/")) {
+    pendingEditProdDataUrl = rawImg;
+    if (editUrlEl) {
+      editUrlEl.value = "";
+      editUrlEl.placeholder = "Uploaded photo attached (or paste URL to replace)";
+    }
+  } else {
+    pendingEditProdDataUrl = "";
+    if (editUrlEl) {
+      editUrlEl.value = rawImg;
+      editUrlEl.placeholder = "https://... or /static/images/products/...";
+    }
+  }
+  updateProductPreview("edit");
 
   document.getElementById("edit-product-modal").classList.add("open");
 }
@@ -675,7 +799,7 @@ async function submitEditProduct(e) {
   const stockQty = parseInt(document.getElementById("edit-prod-stock").value || "0", 10);
   const price = parseFloat(document.getElementById("edit-prod-price").value);
   const mrp = parseFloat(document.getElementById("edit-prod-mrp").value || price);
-  const imageUrl = document.getElementById("edit-prod-image").value.trim();
+  const imageUrl = pendingEditProdDataUrl || document.getElementById("edit-prod-image").value.trim();
 
   try {
     const res = await fetch(`/api/admin/products/${id}`, {
@@ -694,8 +818,22 @@ async function submitEditProduct(e) {
       })
     });
     if (res.ok) {
+      pendingEditProdDataUrl = "";
       document.getElementById("edit-product-modal").classList.remove("open");
-      await Promise.all([fetchProducts(), fetchCategories(), fetchStats()]);
+      const existing = adminProducts.find(item => item.id === id);
+      if (existing) {
+        Object.assign(existing, {
+          barcode, name, category, unit,
+          stock_quantity: stockQty,
+          is_available: stockQty > 0 ? 1 : 0,
+          price, mrp, image_url: imageUrl
+        });
+        renderInventoryTable();
+      } else {
+        await fetchProducts();
+      }
+      fetchCategories();
+      fetchStats();
       alert("Product updated successfully!");
     } else {
       alert("Failed to update product.");
@@ -772,7 +910,7 @@ async function saveNewProduct(scanNextAfter) {
   const stockQty = parseInt(document.getElementById("new-prod-stock")?.value || "50", 10);
   const price = parseFloat(document.getElementById("new-prod-price").value);
   const mrp = parseFloat(document.getElementById("new-prod-mrp").value || price);
-  const imageUrl = document.getElementById("new-prod-image").value.trim();
+  const imageUrl = pendingNewProdDataUrl || document.getElementById("new-prod-image").value.trim();
 
   try {
     const res = await fetch("/api/admin/products", {
@@ -792,8 +930,10 @@ async function saveNewProduct(scanNextAfter) {
     });
 
     if (res.ok) {
+      pendingNewProdDataUrl = "";
       document.getElementById("new-product-modal").classList.remove("open");
       document.getElementById("new-product-form").reset();
+      updateProductPreview("new");
       await Promise.all([fetchProducts(), fetchCategories(), fetchStats()]);
       if (scanNextAfter) {
         openBarcodeScanner();
@@ -1240,36 +1380,19 @@ function previewBannerUrl() {
   }
 }
 
-function handleBannerFileSelect(e) {
+async function handleBannerFileSelect(e) {
   const file = e.target.files?.[0];
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    const rawDataUrl = reader.result;
-    // Compress large uploads nicely to <= 1200px wide JPEG for fast storefront loads
-    const img = new Image();
-    img.onload = () => {
-      const maxW = 1200;
-      const scale = img.width > maxW ? (maxW / img.width) : 1;
-      const w = Math.round(img.width * scale);
-      const h = Math.round(img.height * scale);
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(img, 0, 0, w, h);
-      pendingBannerDataUrl = canvas.toDataURL("image/jpeg", 0.86);
-      const preview = document.getElementById("new-banner-preview");
-      if (preview) {
-        preview.src = pendingBannerDataUrl;
-        preview.style.display = "block";
-      }
-    };
-    img.src = rawDataUrl;
-  };
-  reader.readAsDataURL(file);
+  try {
+    pendingBannerDataUrl = await compressImageFileToDataUrl(file, 1200, 0.86);
+    const preview = document.getElementById("new-banner-preview");
+    if (preview) {
+      preview.src = pendingBannerDataUrl;
+      preview.style.display = "block";
+    }
+  } catch (err) {
+    alert("Could not process banner image: " + err.message);
+  }
 }
 
 async function fetchBanners() {
@@ -1879,6 +2002,8 @@ function setupEventListeners() {
   document.getElementById("pin-form")?.addEventListener("submit", verifyPin);
   document.getElementById("new-product-form")?.addEventListener("submit", submitNewProduct);
   document.getElementById("edit-product-form")?.addEventListener("submit", submitEditProduct);
+  document.getElementById("new-prod-file")?.addEventListener("change", (e) => handleProductFileSelect("new", e));
+  document.getElementById("edit-prod-file")?.addEventListener("change", (e) => handleProductFileSelect("edit", e));
   document.getElementById("manual-barcode-form")?.addEventListener("submit", lookupManualBarcode);
   document.getElementById("add-category-form")?.addEventListener("submit", submitNewCategory);
   document.getElementById("new-coupon-form")?.addEventListener("submit", submitNewCoupon);

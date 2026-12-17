@@ -754,9 +754,15 @@
             <input type="number" step="0.5" id="new-prod-price" class="form-input" placeholder="Your price (e.g. 32)" required>
           </div>
         </div>
-        <div class="form-group">
-          <label>Image URL / Path (Optional)</label>
-          <input type="text" id="new-prod-image" class="form-input" placeholder="https://... or /static/images/products/..." oninput="updateNewProductPreview()">
+        <div class="form-group" style="background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 12px; padding: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
+            <label style="margin-bottom: 0;">📷 Upload Product Photo (Phone / PC)</label>
+            <button type="button" class="btn-micro" style="background: #fee2e2; color: #dc2626; cursor: pointer;" onclick="clearProductPhoto('new')">✕ Clear Photo</button>
+          </div>
+          <input type="file" id="new-prod-file" accept="image/*" class="form-input" style="background: white; padding: 7px;">
+          <div id="new-prod-file-status" style="font-size: 11px; color: #64748b; margin-top: 5px; font-weight: 600;">Choose from camera/gallery or paste a link below</div>
+          <label style="margin-top: 8px; font-size: 11.5px;">Or Image URL / Path (Optional)</label>
+          <input type="text" id="new-prod-image" class="form-input" placeholder="https://... or /static/images/products/..." oninput="onProductImageUrlInput('new')">
         </div>
         <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;">
           <button type="submit" class="btn-primary-action" style="flex: 1; min-width: 150px;">Save Product to Shelf</button>
@@ -780,9 +786,12 @@
           <label>Barcode (Optional)</label>
           <input type="text" id="edit-prod-barcode" class="form-input" placeholder="e.g. 8901058000290" style="font-family: monospace;">
         </div>
-        <div class="form-group">
-          <label>Product Name <span class="req">*</span></label>
-          <input type="text" id="edit-prod-name" class="form-input" required>
+        <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 12px;">
+          <img id="edit-prod-img-preview" src="/static/images/logo-mark.png" style="width: 56px; height: 56px; object-fit: contain; background: #fff; border-radius: 10px; border: 1px solid #e2e8f0; display: none; flex-shrink: 0;">
+          <div class="form-group" style="flex: 1; margin-bottom: 0;">
+            <label>Product Name <span class="req">*</span></label>
+            <input type="text" id="edit-prod-name" class="form-input" required>
+          </div>
         </div>
         <div class="form-group">
           <label>Category <span class="req">*</span></label>
@@ -816,9 +825,15 @@
             <input type="number" step="0.5" id="edit-prod-price" class="form-input" required>
           </div>
         </div>
-        <div class="form-group">
-          <label>Image URL / Path (Optional)</label>
-          <input type="text" id="edit-prod-image" class="form-input" placeholder="https://... or /static/images/products/...">
+        <div class="form-group" style="background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 12px; padding: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
+            <label style="margin-bottom: 0;">📷 Upload / Change Product Photo</label>
+            <button type="button" class="btn-micro" style="background: #fee2e2; color: #dc2626; cursor: pointer;" onclick="clearProductPhoto('edit')">✕ Clear Photo</button>
+          </div>
+          <input type="file" id="edit-prod-file" accept="image/*" class="form-input" style="background: white; padding: 7px;">
+          <div id="edit-prod-file-status" style="font-size: 11px; color: #64748b; margin-top: 5px; font-weight: 600;">Choose from camera/gallery or edit link below</div>
+          <label style="margin-top: 8px; font-size: 11.5px;">Or Image URL / Path (Optional)</label>
+          <input type="text" id="edit-prod-image" class="form-input" placeholder="https://... or /static/images/products/..." oninput="onProductImageUrlInput('edit')">
         </div>
         <button type="submit" class="btn-primary-action" style="margin-top: 10px;">Update Product</button>
       </form>
@@ -843,6 +858,6 @@
 
   <script src="/static/js/pwa.js?v=20261217_6"></script>
   <script src="/static/js/vendor/html5-qrcode.min.js?v=20261217_6"></script>
-  <script src="/static/js/admin.js?v=20261217_8"></script>
+  <script src="/static/js/admin.js?v=20261217_9"></script>
 </body>
 </html>
