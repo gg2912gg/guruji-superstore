@@ -20,7 +20,7 @@ import seed_data
 db.init_db()
 seed_data.seed()
 
-app = FastAPI(title="Guruji Supermart - Fortune Residency")
+app = FastAPI(title="Guruji Superstore - Quick / Instant Delivery")
 
 app.add_middleware(
     CORSMiddleware,
@@ -200,7 +200,7 @@ async def serve_favicon():
 # Public APIs
 @app.get("/health")
 async def health_check():
-    return {"status": "ok", "store": "Guruji Supermart"}
+    return {"status": "ok", "store": "Guruji Superstore"}
 
 @app.get("/api/settings")
 async def get_settings():
@@ -403,7 +403,7 @@ def _fetch_json_url(url: str, timeout: float = 5.0) -> Optional[Dict[str, Any]]:
     try:
         req = urllib.request.Request(
             url,
-            headers={"User-Agent": "GurujiSupermart/1.0 (+https://guruji-supermart.onrender.com)"}
+            headers={"User-Agent": "GurujiSuperstore/1.0 (+https://guruji-supermart.onrender.com)"}
         )
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             if resp.status == 200:
@@ -687,7 +687,7 @@ async def admin_get_societies():
     return db.get_societies(active_only=False)
 
 @app.post("/api/admin/societies")
-async def add_new_society(name: str = Query(...), delivery_mins: int = Query(8)):
+async def add_new_society(name: str = Query(...), delivery_mins: int = Query(0)):
     ok = db.add_society(name, delivery_mins)
     if not ok:
         raise HTTPException(status_code=400, detail="Society already exists or invalid")

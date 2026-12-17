@@ -1,8 +1,8 @@
 {
   "id": "/?source=pwa",
-  "name": "Guruji Supermart - Fortune Residency",
-  "short_name": "Guruji Mart",
-  "description": "5-8 minute flat-to-doorstep grocery, dairy & daily essentials delivery inside Fortune Residency.",
+  "name": "Guruji Superstore",
+  "short_name": "Guruji Store",
+  "description": "Quick / Instant Delivery with No Minimum Order Value for Fortune Prime, Fortune Residency & nearby.",
   "start_url": "/?source=app",
   "scope": "/",
   "display": "standalone",
@@ -28,14 +28,14 @@
     {
       "name": "Shop Groceries",
       "short_name": "Shop",
-      "description": "Order daily essentials for 5-8 min delivery",
+      "description": "Quick / Instant Delivery • No Minimum Order Value",
       "url": "/",
       "icons": [{ "src": "/static/images/icon-192.png", "sizes": "192x192" }]
     },
     {
       "name": "Track Order",
       "short_name": "Track",
-      "description": "Live order status for Fortune Residency",
+      "description": "Track your live order from Guruji Superstore",
       "url": "/track",
       "icons": [{ "src": "/static/images/icon-192.png", "sizes": "192x192" }]
     }

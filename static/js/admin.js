@@ -1,4 +1,4 @@
-// Guruji Supermart - Merchant Admin Portal Logic
+// Guruji Superstore - Merchant Admin Portal Logic
 let adminOrders = [];
 let adminProducts = [];
 let adminSocieties = [];
@@ -6,10 +6,10 @@ let adminCoupons = [];
 let adminDeliveryTiers = [];
 let adminStats = {};
 let adminSettings = {
-  store_name: "Guruji Supermart",
-  store_phone: "+91 98188 54321",
-  whatsapp_number: "919818854321",
-  delivery_area: "Fortune Residency, Rajnagar Extension"
+  store_name: "Guruji Superstore",
+  store_phone: "+91-9717812829",
+  whatsapp_number: "919717812829",
+  delivery_area: "Fortune Prime, Fortune Residency & Nearby, Rajnagar Extension"
 };
 let currentStatusFilter = "ALL";
 let currentSocietyFilter = "ALL";
@@ -240,7 +240,7 @@ function renderOrders() {
               <a href="tel:${o.phone_number}" class="btn-micro" style="background: #e2e8f0; color: #0f172a; text-decoration: none;">
                 📞 Call (${o.phone_number})
               </a>
-              <a href="https://wa.me/91${o.phone_number.replace(/\D/g, '').slice(-10)}?text=Namaste%20${encodeURIComponent(o.customer_name)}%20ji%2C%20Guruji%20Supermart%20here%20regarding%20your%20Order%20${o.id}" 
+              <a href="https://wa.me/91${o.phone_number.replace(/\D/g, '').slice(-10)}?text=Namaste%20${encodeURIComponent(o.customer_name)}%20ji%2C%20Guruji%20Superstore%20here%20regarding%20your%20Order%20${o.id}" 
                  target="_blank" class="btn-micro" style="background: #25D366; color: white; text-decoration: none;">
                 💬 WhatsApp
               </a>
@@ -364,9 +364,9 @@ function printOrderSlip(orderId) {
   const o = adminOrders.find(item => item.id === orderId);
   if (!o) return;
 
-  const storeName = (adminSettings.store_name || "Guruji Supermart").toUpperCase();
-  const area = adminSettings.delivery_area || "Fortune Residency, Rajnagar Extension";
-  const phone = adminSettings.store_phone || "+91 98188 54321";
+  const storeName = (adminSettings.store_name || "Guruji Superstore").toUpperCase();
+  const area = adminSettings.delivery_area || "Fortune Prime & Fortune Residency, Rajnagar Ext.";
+  const phone = adminSettings.store_phone || "+91-9717812829";
 
   const printWindow = window.open("", "_blank", "width=380,height=600");
   printWindow.document.write(`
@@ -436,7 +436,7 @@ function printOrderSlip(orderId) {
       <div class="dashed"></div>
       <div class="center" style="font-size: 11px;">
         *** Thank you for shopping local! ***<br>
-        Direct 5-8 Min Society Delivery
+        Quick / Instant Delivery • NO Minimum Order Value
       </div>
       <script>
         window.onload = function() { window.print(); }
@@ -1111,7 +1111,7 @@ async function fetchSocieties() {
         <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: white; border: 1.5px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px;">
           <div>
             <strong style="font-size: 14px; color: #0f172a;">📍 ${s.name}</strong>
-            <span style="display: block; font-size: 11px; color: #0c831f; font-weight: 700; margin-top: 2px;">⚡ ${s.estimated_delivery_mins}m Delivery ETA</span>
+            <span style="display: block; font-size: 11px; color: #0c831f; font-weight: 700; margin-top: 2px;">⚡ Quick / Instant Delivery</span>
           </div>
           ${adminSocieties.length > 1 ? `
             <button class="btn-micro" style="background: #fee2e2; color: #dc2626; cursor: pointer;" onclick="deleteSociety(${s.id})">
@@ -1129,7 +1129,7 @@ async function fetchSocieties() {
 async function addSocietySubmit(e) {
   e.preventDefault();
   const name = document.getElementById("new-soc-name").value.trim();
-  const mins = parseInt(document.getElementById("new-soc-mins").value) || 10;
+  const mins = parseInt(document.getElementById("new-soc-mins")?.value || "0", 10) || 0;
   if (!name) return;
 
   try {
@@ -1170,9 +1170,9 @@ async function fetchSettings() {
     }
 
     if (document.getElementById("setting-store-name")) {
-      document.getElementById("setting-store-name").value = settings.store_name || "Guruji Supermart";
-      document.getElementById("setting-store-phone").value = settings.store_phone || "";
-      document.getElementById("setting-store-whatsapp").value = settings.whatsapp_number || "";
+      document.getElementById("setting-store-name").value = settings.store_name || "Guruji Superstore";
+      document.getElementById("setting-store-phone").value = settings.store_phone || "+91-9717812829";
+      document.getElementById("setting-store-whatsapp").value = settings.whatsapp_number || "919717812829";
       document.getElementById("setting-min-order").value = settings.min_order_value || "0";
     }
   } catch (err) {

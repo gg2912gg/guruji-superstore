@@ -1,11 +1,11 @@
-// Guruji Supermart - Live Order Tracking
+// Guruji Superstore - Live Order Tracking
 let currentOrderId = null;
 let orderPollingTimer = null;
 let trackWebSocket = null;
 let storeSettings = {
-  store_name: "Guruji Supermart",
-  store_phone: "+91 98188 54321",
-  whatsapp_number: "919818854321"
+  store_name: "Guruji Superstore",
+  store_phone: "+91-9717812829",
+  whatsapp_number: "919717812829"
 };
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -147,8 +147,8 @@ function renderTrackingDetails(order) {
   // WhatsApp & Call Store Buttons
   const waBtn = document.getElementById("btn-wa-inquire");
   if (waBtn) {
-    const storeName = storeSettings.store_name || "Guruji Supermart";
-    const waNum = (storeSettings.whatsapp_number || "919818854321").replace(/\D/g, "");
+    const storeName = storeSettings.store_name || "Guruji Superstore";
+    const waNum = (storeSettings.whatsapp_number || "919717812829").replace(/\D/g, "");
     const waText = encodeURIComponent(`Hi ${storeName}, I placed Order #${order.id} for Flat ${order.flat_no}, ${order.tower}, ${order.society_name}. Total: ₹${order.total_amount}.`);
     waBtn.href = `https://wa.me/${waNum}?text=${waText}`;
   }
@@ -162,12 +162,12 @@ function renderTrackingDetails(order) {
 function updateStatusStepper(status) {
   const steps = ["RECEIVED", "PACKING", "OUT_FOR_DELIVERY", "DELIVERED"];
   const statusIndex = steps.indexOf(status);
-  const storeName = storeSettings.store_name || "Guruji Supermart";
+  const storeName = storeSettings.store_name || "Guruji Superstore";
 
   const statusTextMap = {
     "RECEIVED": "Order Received 📋",
     "PACKING": `Packing at ${storeName} 📦`,
-    "OUT_FOR_DELIVERY": "Out for Delivery (On the way to flat!) 🛵",
+    "OUT_FOR_DELIVERY": "Out for Quick / Instant Delivery 🛵",
     "DELIVERED": "Delivered to your doorstep 🎉",
     "CANCELLED": "Order Cancelled ❌"
   };
@@ -175,8 +175,8 @@ function updateStatusStepper(status) {
   const statusDescMap = {
     "RECEIVED": "Shopkeeper has confirmed your order and is picking fresh items from shelves.",
     "PACKING": "Your groceries are packed in eco-friendly bags and ready for dispatch.",
-    "OUT_FOR_DELIVERY": "Our delivery boy is inside your society, heading up the lift to your flat!",
-    "DELIVERED": "Order successfully delivered! Thank you for supporting your local supermart.",
+    "OUT_FOR_DELIVERY": "Our delivery executive is on the way to your flat!",
+    "DELIVERED": "Order successfully delivered! Thank you for ordering from Guruji Superstore.",
     "CANCELLED": "This order was cancelled. Please contact the store on WhatsApp."
   };
 

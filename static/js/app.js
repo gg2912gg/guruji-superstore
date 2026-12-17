@@ -1,4 +1,4 @@
-// Guruji Supermart - Customer Application (Fortune Residency)
+// Guruji Superstore - Customer Application (Fortune Prime, Fortune Residency & Nearby)
 const state = {
   products: [],
   categories: [],
@@ -9,7 +9,7 @@ const state = {
   appliedCoupon: null, // { code, discount, title, terms }
   activeCategory: "All",
   searchQuery: "",
-  selectedSociety: localStorage.getItem("gsm_society") || "Fortune Residency",
+  selectedSociety: localStorage.getItem("gsm_society") || "Fortune Prime",
   cart: JSON.parse(localStorage.getItem("gsm_cart") || "{}")
 };
 
@@ -41,7 +41,7 @@ async function loadStoreSettings() {
     state.settings = await res.json();
     
     const statusEl = document.getElementById("store-status-badge");
-    const eta = state.settings.delivery_eta || "5-8m";
+    const eta = state.settings.delivery_eta || "Quick / Instant Delivery";
     if (statusEl) {
       if (state.settings.store_open === "1") {
         statusEl.innerHTML = `<span class="live-beacon"></span> Open Now • ${eta}`;
@@ -52,17 +52,30 @@ async function loadStoreSettings() {
       }
     }
 
-    const waLink = document.getElementById("footer-wa-link");
-    if (waLink && state.settings.whatsapp_number) {
-      const cleanWa = state.settings.whatsapp_number.replace(/\D/g, "");
-      if (cleanWa) waLink.href = `https://wa.me/${cleanWa}`;
+    const cleanWa = (state.settings.whatsapp_number || "919717812829").replace(/\D/g, "");
+    const rawPhone = (state.settings.store_phone || "+91-9717812829").trim();
+    const cleanTel = rawPhone.replace(/\s+/g, "");
+
+    const footerWa = document.getElementById("footer-wa-link");
+    if (footerWa && cleanWa) {
+      footerWa.href = `https://wa.me/${cleanWa}`;
+      footerWa.innerText = `💬 WhatsApp (${rawPhone})`;
     }
+    const heroWa = document.getElementById("hero-wa-link");
+    if (heroWa && cleanWa) {
+      heroWa.href = `https://wa.me/${cleanWa}`;
+      heroWa.innerText = `💬 WhatsApp ${rawPhone}`;
+    }
+    const footerCall = document.getElementById("footer-call-link");
+    if (footerCall && cleanTel) footerCall.href = `tel:${cleanTel}`;
+    const heroCall = document.getElementById("hero-call-link");
+    if (heroCall && cleanTel) heroCall.href = `tel:${cleanTel}`;
   } catch (err) {
     console.error("Failed to load settings:", err);
   }
 }
 
-// Load Societies (Fortune Residency only)
+// Load Societies (Fortune Prime, Fortune Residency & Others)
 async function loadSocieties() {
   try {
     const res = await fetch("/api/societies");
@@ -79,8 +92,9 @@ async function loadSocieties() {
     const selectEl = document.getElementById("checkout-society");
     if (selectEl) {
       selectEl.innerHTML = state.societies.map(s => 
-        `<option value="${s.name}" ${s.name === state.selectedSociety ? 'selected' : ''}>${s.name} (${s.estimated_delivery_mins}m Delivery)</option>`
+        `<option value="${s.name}" ${s.name === state.selectedSociety ? 'selected' : ''}>${s.name}</option>`
       ).join("");
+      onCheckoutSocietyChange();
     }
     
     const headerSocPill = document.getElementById("header-society-pill");
@@ -90,6 +104,13 @@ async function loadSocieties() {
   } catch (err) {
     console.error("Failed to load societies:", err);
   }
+}
+
+function onCheckoutSocietyChange() {
+  const selectEl = document.getElementById("checkout-society");
+  const hintEl = document.getElementById("others-society-hint");
+  if (!selectEl || !hintEl) return;
+  hintEl.style.display = selectEl.value === "Others" ? "block" : "none";
 }
 
 // Load Coupons
@@ -108,7 +129,7 @@ function renderAvailableCoupons() {
   if (!container) return;
 
   if (state.coupons.length === 0) {
-    container.innerHTML = `<span style="font-size: 11px; color: #94a3b8;">No active coupons right now</span>`;
+    container.innerHTML = `<span style="font-size: 11px; color: #64748b;">Enter a promo code above if available.</span>`;
     return;
   }
 
@@ -211,14 +232,32 @@ function renderProducts() {
   }
 
   if (filtered.length === 0) {
-    container.innerHTML = `
-      <div style="grid-column: 1/-1; text-align: center; padding: 48px 16px; background: white; border-radius: 16px;">
-        <div style="font-size: 40px; margin-bottom: 12px;">🔍</div>
-        <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 6px;">No products found</h3>
-        <p style="font-size: 13px; color: #64748b;">Try searching for "Amul", "Milk", "Bread", "Maggi", or reset filters.</p>
-        <button class="btn-add-item" style="margin-top: 14px;" onclick="resetSearch()">Show All Items</button>
-      </div>
-    `;
+    const cleanWa = (state.settings.whatsapp_number || "919717812829").replace(/\D/g, "");
+    const rawPhone = state.settings.store_phone || "+91-9717812829";
+    if (state.products.length === 0) {
+      container.innerHTML = `
+        <div style="grid-column: 1/-1; text-align: center; padding: 40px 18px; background: white; border-radius: 18px; border: 1px solid #dbe4f0;">
+          <div style="font-size: 42px; margin-bottom: 10px;">🏪</div>
+          <h3 style="font-size: 18px; font-weight: 900; color: var(--primary-navy); margin-bottom: 6px;">Fresh Stock Listings Coming Right Up!</h3>
+          <p style="font-size: 13px; color: #475569; max-width: 440px; margin: 0 auto 16px auto; line-height: 1.5;">
+            We are adding fresh products to <strong>Guruji Superstore</strong>. Need anything right now? Order directly on WhatsApp or Call with <strong>NO Minimum Order Value</strong>!
+          </p>
+          <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
+            <a href="https://wa.me/${cleanWa}" target="_blank" class="btn-hero-wa">💬 WhatsApp ${rawPhone}</a>
+            <a href="tel:${rawPhone.replace(/\s+/g, '')}" class="btn-primary-action" style="width: auto; padding: 10px 18px; font-size: 12.5px; text-decoration: none;">📞 Call Store</a>
+          </div>
+        </div>
+      `;
+    } else {
+      container.innerHTML = `
+        <div style="grid-column: 1/-1; text-align: center; padding: 48px 16px; background: white; border-radius: 16px;">
+          <div style="font-size: 40px; margin-bottom: 12px;">🔍</div>
+          <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 6px;">No products found</h3>
+          <p style="font-size: 13px; color: #64748b;">Try a different search term or show all items.</p>
+          <button class="btn-add-item" style="margin-top: 14px;" onclick="resetSearch()">Show All Items</button>
+        </div>
+      `;
+    }
     return;
   }
 
@@ -237,7 +276,7 @@ function renderProducts() {
                loading="lazy" 
                onerror="this.src='https://images.unsplash.com/photo-1542838132-92c53300491e?w=300&auto=format&fit=crop&q=80'">
           ${hasDiscount ? `<span class="badge-discount">${discountPercent}% OFF</span>` : ''}
-          <span class="badge-fast">⚡ 5-8m</span>
+          <span class="badge-fast">⚡ Quick</span>
         </div>
 
         <div class="product-info">
@@ -422,7 +461,7 @@ function renderDeliveryMeter() {
   } else {
     meterEl.innerHTML = `
       <div class="meter-text" style="color: #15803d;">
-        <span>⚡ <strong>FREE Delivery</strong> inside Fortune Residency</span>
+        <span>⚡ <strong>Quick / Instant Delivery</strong> • NO Minimum Order Value</span>
       </div>
     `;
   }
@@ -453,7 +492,7 @@ function renderCartModalItems() {
       <div style="text-align: center; padding: 36px 0;">
         <div style="font-size: 38px; margin-bottom: 8px;">🛒</div>
         <p style="font-weight: 800; font-size: 15px; color: #1e293b;">Your cart is empty</p>
-        <p style="font-size: 12px; color: #64748b; margin-top: 4px;">Add your favorite items for 5-8 min flat delivery in Fortune Residency!</p>
+        <p style="font-size: 12px; color: #64748b; margin-top: 4px;">NO Minimum Order Value — Add even 1 item for Quick / Instant Delivery!</p>
       </div>
     `;
     if (btnCheckout) btnCheckout.style.display = "none";
@@ -772,7 +811,7 @@ async function submitOrder(e) {
   } catch (err) {
     alert("Error placing order: " + err.message);
     btnSubmit.disabled = false;
-    btnSubmit.innerHTML = `<span>Place Order & Deliver (5-8 Mins) ➔</span>`;
+    btnSubmit.innerHTML = `<span>Place Order • Quick / Instant Delivery ➔</span>`;
   }
 }
 
@@ -788,10 +827,10 @@ function openSocietyModal() {
          onclick="chooseSociety('${s.name}')">
       <div>
         <strong style="font-size: 14px; color: #0f172a;">${s.name}</strong>
-        <p style="font-size: 11px; color: #64748b;">Home Society • Direct Lift-to-Doorstep Delivery</p>
+        <p style="font-size: 11px; color: #64748b;">${s.name === 'Others' ? 'Other nearby society • Specify in Tower/Notes' : 'No Minimum Order Value • Direct Flat Delivery'}</p>
       </div>
-      <span style="font-size: 11px; font-weight: 800; color: #0c831f; background: #dcfce7; padding: 4px 10px; border-radius: 8px;">
-        ⚡ ${s.estimated_delivery_mins}m Delivery
+      <span style="font-size: 11px; font-weight: 800; color: #0c831f; background: #dcfce7; padding: 4px 10px; border-radius: 8px; white-space: nowrap;">
+        ⚡ Quick Delivery
       </span>
     </div>
   `).join("");

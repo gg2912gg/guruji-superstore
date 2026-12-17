@@ -1,8 +1,8 @@
 @echo off
-title Push Guruji Supermart to GitHub for 24/7 Render Hosting
+title Push Guruji Superstore to GitHub for 24/7 Render Hosting
 cd /d "%~dp0"
 echo ================================================================
-echo       GURUJI SUPERMART - 24/7 CLOUD DEPLOYMENT HELPER
+echo       GURUJI SUPERSTORE - 24/7 CLOUD DEPLOYMENT HELPER
 echo ================================================================
 echo.
 echo Step 1: Logging into GitHub...

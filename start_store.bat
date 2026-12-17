@@ -1,8 +1,8 @@
 @echo off
-title Guruji Supermart - Local Server & Live Web
+title Guruji Superstore - Local Server & Live Web
 cd /d "%~dp0"
 echo =========================================================
-echo       GURUJI SUPERMART - FORTUNE RESIDENCY
+echo       GURUJI SUPERSTORE - FORTUNE PRIME ^& RESIDENCY
 echo =========================================================
 echo Starting Store Server on Port 8000...
 start /b python run_server.py

@@ -1,8 +1,8 @@
 {
   "id": "/admin?source=pwa",
-  "name": "Guruji Merchant Control",
+  "name": "Guruji Superstore Admin",
   "short_name": "Guruji Admin",
-  "description": "Manage live orders, inventory barcode scanning, coupons & delivery tiers for Guruji Supermart.",
+  "description": "Manage live orders, fresh product listings, barcode scanner, coupons & delivery tiers for Guruji Superstore.",
   "start_url": "/admin?source=app",
   "scope": "/",
   "display": "standalone",

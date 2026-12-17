@@ -3,14 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Live Order Tracking | Guruji Supermart</title>
-  <link rel="manifest" href="/manifest.webmanifest">
+  <title>Live Order Tracking | Guruji Superstore</title>
+  <link rel="manifest" href="/manifest.webmanifest?v=20261217_1">
   <meta name="theme-color" content="#08254c">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="apple-touch-icon" href="/static/images/apple-touch-icon.png">
-  <link rel="icon" type="image/png" href="/static/images/favicon.png">
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261216_4">
+  <meta name="apple-mobile-web-app-title" content="Guruji Superstore">
+  <link rel="apple-touch-icon" href="/static/images/apple-touch-icon.png?v=20261217_1">
+  <link rel="icon" type="image/png" href="/static/images/favicon.png?v=20261217_1">
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261217_1">
   <style>
     .track-container {
       max-width: 600px;
@@ -107,15 +108,19 @@
 
   <!-- Minimal Clean Top Banner -->
   <div class="top-society-banner">
-    <span>📍 Delivering inside <strong>Fortune Residency</strong></span>
-    <span>⚡ 5-8 Min Delivery</span>
+    <span>📍 Fortune Prime • Fortune Residency &amp; Nearby</span>
+    <span>⚡ Quick / Instant Delivery</span>
   </div>
 
   <header class="store-header">
     <div class="header-container">
       <div class="header-top">
         <a href="/" class="brand-wrapper">
-          <img src="/static/images/logo.png" alt="Guruji Supermart" class="brand-logo-img">
+          <img src="/static/images/logo.png?v=20261217_1" alt="Guruji Superstore" class="brand-logo-img">
+          <div class="brand-name-stack">
+            <span class="brand-title">Guruji <strong>Superstore</strong></span>
+            <span class="brand-usp-mini">No Min Order • Quick Delivery</span>
+          </div>
         </a>
         <a href="/" class="btn-add-item" style="text-decoration: none;">+ Order More</a>
       </div>
@@ -136,7 +141,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 12px; margin-bottom: 16px;">
           <div>
             <span style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Order ID</span>
-            <h3 id="display-order-id" style="font-size: 18px; font-weight: 800; color: #0f172a;">#GSM-...</h3>
+            <h3 id="display-order-id" style="font-size: 18px; font-weight: 800; color: #0f172a;">#GSS-...</h3>
           </div>
           <span id="display-order-time" style="font-size: 11px; color: #64748b;">...</span>
         </div>
@@ -154,16 +159,16 @@
           <div class="track-step" id="step-packing">
             <div class="step-circle">📦</div>
             <div class="step-content">
-              <strong>Packing & Bagging</strong>
-              <p>Items packed safely at Guruji Supermart.</p>
+              <strong>Packing &amp; Bagging</strong>
+              <p>Items packed safely at Guruji Superstore.</p>
             </div>
           </div>
 
           <div class="track-step" id="step-out_for_delivery">
             <div class="step-circle">🛵</div>
             <div class="step-content">
-              <strong>Out for Delivery (In Society)</strong>
-              <p>Delivery boy inside society, taking lift to your flat.</p>
+              <strong>Out for Quick / Instant Delivery</strong>
+              <p>Delivery executive is on the way directly to your flat.</p>
             </div>
           </div>
 
@@ -217,11 +222,11 @@
 
         <!-- Direct Actions -->
         <div style="display: flex; gap: 10px; margin-top: 20px;">
-          <a id="btn-wa-inquire" href="#" target="_blank" class="btn-primary-action" style="flex: 1; text-decoration: none; background: #25D366;">
+          <a id="btn-wa-inquire" href="https://wa.me/919717812829" target="_blank" class="btn-primary-action" style="flex: 1; text-decoration: none; background: #25D366;">
             💬 WhatsApp Store
           </a>
-          <a id="btn-call-store" href="tel:+919818854321" class="btn-primary-action" style="flex: 1; text-decoration: none; background: #1e293b;">
-            📞 Call Store
+          <a id="btn-call-store" href="tel:+919717812829" class="btn-primary-action" style="flex: 1; text-decoration: none; background: #1e293b;">
+            📞 Call +91-9717812829
           </a>
         </div>
       </div>
@@ -229,8 +234,8 @@
 
     <!-- Phone Number Lookup / Search Section -->
     <div id="track-search-section" class="track-card">
-      <h3 style="font-size: 18px; font-weight: 800; margin-bottom: 6px;">🔍 Track Your Society Order</h3>
-      <p style="font-size: 12px; color: #64748b; margin-bottom: 16px;">Enter your 10-digit mobile number to view active & past orders placed with Guruji Supermart.</p>
+      <h3 style="font-size: 18px; font-weight: 800; margin-bottom: 6px;">🔍 Track Your Order</h3>
+      <p style="font-size: 12px; color: #64748b; margin-bottom: 16px;">Enter your 10-digit mobile number to view active &amp; past orders placed with Guruji Superstore.</p>
 
       <form id="phone-track-form">
         <div class="form-group">
@@ -270,12 +275,14 @@
     <div class="footer-links">
       <a href="/">Home Store</a>
       <a href="/track">Track Order</a>
+      <a href="https://wa.me/919717812829" target="_blank">💬 WhatsApp (+91-9717812829)</a>
+      <a href="tel:+919717812829">📞 Call Store</a>
       <a href="/admin">Store Admin</a>
     </div>
-    <p><strong>Guruji Supermart</strong> • Fortune Residency, Rajnagar Extension, Ghaziabad</p>
+    <p><strong>Guruji Superstore</strong> • Fortune Prime, Fortune Residency &amp; Nearby, Rajnagar Extension</p>
   </footer>
 
-  <script src="/static/js/pwa.js?v=20261216_4"></script>
-  <script src="/static/js/track.js?v=20261216_4"></script>
+  <script src="/static/js/pwa.js?v=20261217_1"></script>
+  <script src="/static/js/track.js?v=20261217_1"></script>
 </body>
 </html>

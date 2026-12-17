@@ -23,7 +23,7 @@ if __name__ == "__main__":
     port = 8000
     
     print("=" * 65)
-    print("      GURUJI SUPERMART - FORTUNE RESIDENCY")
+    print("      GURUJI SUPERSTORE - FORTUNE PRIME & RESIDENCY")
     print("=" * 65)
     print(f" Customer Webstore:      http://localhost:{port}")
     print(f" On Mobile / Society:    http://{local_ip}:{port}")

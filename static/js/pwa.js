@@ -1,4 +1,4 @@
-// Guruji Supermart - Shared PWA App Install & Service Worker Manager
+// Guruji Superstore - Shared PWA App Install & Service Worker Manager
 (function () {
   let deferredInstallPrompt = null;
 
@@ -72,7 +72,7 @@
   }
 
   function showManualInstallInstructions(isAdminApp) {
-    const appLabel = isAdminApp ? "Guruji Admin" : "Guruji Supermart";
+    const appLabel = isAdminApp ? "Guruji Superstore Admin" : "Guruji Superstore";
     const guideEl = document.getElementById("pwa-manual-guide");
     const popupModal = document.getElementById("app-install-modal");
 

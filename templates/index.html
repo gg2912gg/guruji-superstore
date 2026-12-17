@@ -3,24 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Guruji Supermart | Fortune Residency 5-8 Min Delivery</title>
-  <meta name="description" content="Order daily groceries, dairy, milk, bread & snacks from Guruji Supermart. Fast 5-8 minute delivery inside Fortune Residency with zero minimum order.">
-  <link rel="manifest" href="/manifest.webmanifest">
+  <title>Guruji Superstore | No Minimum Order Value • Quick / Instant Delivery</title>
+  <meta name="description" content="Order daily necessities, dairy & groceries from Guruji Superstore with NO Minimum Order Value and Quick / Instant Delivery for Fortune Prime, Fortune Residency & nearby.">
+  <link rel="manifest" href="/manifest.webmanifest?v=20261217_1">
   <meta name="theme-color" content="#08254c">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Guruji Mart">
-  <link rel="apple-touch-icon" href="/static/images/apple-touch-icon.png">
-  <link rel="icon" type="image/png" href="/static/images/favicon.png">
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261216_4">
+  <meta name="apple-mobile-web-app-title" content="Guruji Superstore">
+  <link rel="apple-touch-icon" href="/static/images/apple-touch-icon.png?v=20261217_1">
+  <link rel="icon" type="image/png" href="/static/images/favicon.png?v=20261217_1">
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261217_1">
 </head>
 <body>
 
   <!-- Minimal Clean Top Banner -->
   <div class="top-society-banner">
-    <span>📍 Delivering inside <strong>Fortune Residency</strong></span>
-    <span id="store-status-badge"><span class="live-beacon"></span> 5-8 Mins</span>
+    <span>📍 Fortune Prime • Fortune Residency & Nearby</span>
+    <span id="store-status-badge"><span class="live-beacon"></span> Quick / Instant Delivery</span>
   </div>
 
   <!-- Store Header -->
@@ -28,15 +28,19 @@
     <div class="header-container">
       <div class="header-top">
         <a href="/" class="brand-wrapper">
-          <img src="/static/images/logo.png" alt="Guruji Supermart - Daily Necessities • Better Living" class="brand-logo-img">
+          <img src="/static/images/logo.png?v=20261217_1" alt="Guruji Superstore - Daily Necessities • Better Living" class="brand-logo-img">
+          <div class="brand-name-stack">
+            <span class="brand-title">Guruji <strong>Superstore</strong></span>
+            <span class="brand-usp-mini">No Min Order • Quick Delivery</span>
+          </div>
         </a>
 
         <div class="header-actions">
-          <button class="header-app-btn pwa-install-trigger" data-display="inline-flex" onclick="window.gsmPwa && window.gsmPwa.openInstallPopup()" title="Download Guruji Supermart App">
+          <button class="header-app-btn pwa-install-trigger" data-display="inline-flex" onclick="window.gsmPwa && window.gsmPwa.openInstallPopup()" title="Download Guruji Superstore App">
             📲 App
           </button>
           <button class="society-badge-pill" id="header-society-pill" onclick="openSocietyModal()">
-            📍 Fortune Residency
+            📍 Fortune Prime
           </button>
           <button class="header-cart-btn" onclick="openCartModal()">
             <span>🛒</span>
@@ -48,26 +52,49 @@
       <!-- Quick Commerce Search Bar -->
       <div class="search-wrapper">
         <span class="search-icon">🔍</span>
-        <input type="text" id="search-input" class="search-input" placeholder="Search Milk, Amul, Bread, Atta, Maggi, Snacks, Cold Drinks...">
+        <input type="text" id="search-input" class="search-input" placeholder="Search daily essentials, dairy, groceries, snacks & household items...">
         <button id="search-clear-btn" class="search-clear-btn" style="display: none;" onclick="resetSearch()">✕</button>
       </div>
     </div>
   </header>
 
+  <!-- Hero USP Spotlight: NO MINIMUM ORDER VALUE -->
+  <section class="usp-hero-wrapper">
+    <div class="usp-hero-card">
+      <div>
+        <span class="usp-pill-tag">🪙 STORE USP: NO MINIMUM ORDER VALUE</span>
+        <h1 class="usp-hero-title">Order Even 1 Item — Zero Minimum Order!</h1>
+        <p class="usp-hero-sub">⚡ <strong>Quick / Instant Delivery</strong> • Serving Fortune Prime, Fortune Residency &amp; Nearby • ₹0 Platform Fee</p>
+      </div>
+      <div class="usp-contact-actions">
+        <a id="hero-wa-link" href="https://wa.me/919717812829" target="_blank" class="btn-hero-wa">
+          💬 WhatsApp +91-9717812829
+        </a>
+        <a id="hero-call-link" href="tel:+919717812829" class="btn-hero-call">
+          📞 Call Store
+        </a>
+      </div>
+    </div>
+  </section>
+
   <!-- Clean, Compact Feature Chips Strip -->
   <section class="features-strip-wrapper">
     <div class="features-strip">
       <div class="feature-chip">
-        <span class="icon">⚡</span>
-        <span><strong>5-8 Min</strong> Delivery</span>
+        <span class="icon">🪙</span>
+        <span><strong class="highlight">NO Minimum</strong> Order Value</span>
       </div>
       <div class="feature-chip">
-        <span class="icon">🪙</span>
-        <span><strong>Zero</strong> Min Order</span>
+        <span class="icon">⚡</span>
+        <span><strong>Quick / Instant</strong> Delivery</span>
+      </div>
+      <div class="feature-chip">
+        <span class="icon">🏘️</span>
+        <span>Fortune <strong>Prime &amp; Residency</strong></span>
       </div>
       <div class="feature-chip">
         <span class="icon">🏷️</span>
-        <span>Special <strong class="highlight">Coupons</strong></span>
+        <span>Store <strong class="highlight">Coupons</strong></span>
       </div>
       <div class="feature-chip">
         <span class="icon">🛡️</span>
@@ -130,7 +157,7 @@
         </div>
 
         <div class="coupon-input-row">
-          <input type="text" id="coupon-code-input" class="coupon-input" placeholder="Enter coupon code (e.g. GURUJI20)">
+          <input type="text" id="coupon-code-input" class="coupon-input" placeholder="Enter coupon code">
           <button type="button" class="btn-apply-coupon" onclick="applyCouponCode()">APPLY</button>
         </div>
 
@@ -183,14 +210,14 @@
       <div class="modal-header">
         <div>
           <h3>🏢 Society Flat Delivery</h3>
-          <p style="font-size: 11px; color: #5b6b82;">Direct delivery inside Fortune Residency</p>
+          <p style="font-size: 11px; color: #5b6b82;">Fortune Prime • Fortune Residency &amp; Nearby</p>
         </div>
         <button class="modal-close-btn" onclick="closeCheckoutModal()">✕</button>
       </div>
 
       <form id="society-checkout-form">
         <div style="background: var(--primary-navy-light); padding: 10px 14px; border-radius: 12px; margin-bottom: 14px; font-size: 12px; color: var(--primary-navy); font-weight: 750; border: 1px solid #c2d6f0;">
-          ⚡ Delivery in 5-8 Minutes • Total Payable: <strong id="checkout-total-badge">₹0</strong>
+          ⚡ Quick / Instant Delivery • NO Min Order • Total Payable: <strong id="checkout-total-badge">₹0</strong>
         </div>
 
         <!-- 1. Customer Name -->
@@ -202,15 +229,18 @@
         <!-- 2. Phone Number -->
         <div class="form-group">
           <label for="checkout-phone">Mobile / WhatsApp Number <span class="req">*</span></label>
-          <input type="tel" id="checkout-phone" class="form-input" placeholder="10-digit mobile (e.g. 9812345678)" maxlength="10" required>
+          <input type="tel" id="checkout-phone" class="form-input" placeholder="10-digit mobile (e.g. 9717812829)" maxlength="10" required>
         </div>
 
         <!-- 3. Society Name -->
         <div class="form-group">
           <label for="checkout-society">Society Name <span class="req">*</span></label>
-          <select id="checkout-society" class="form-select" required>
+          <select id="checkout-society" class="form-select" required onchange="onCheckoutSocietyChange()">
             <!-- Dynamic societies list -->
           </select>
+          <p id="others-society-hint" style="display: none; font-size: 11px; color: #b45309; margin-top: 5px; font-weight: 600;">
+            ℹ️ Selected "Others"? Mention your society name in Tower / Special Instructions, or call +91-9717812829.
+          </p>
         </div>
 
         <!-- 4. Tower & 5. Flat No. -->
@@ -247,7 +277,7 @@
         </div>
 
         <button type="submit" id="btn-submit-order" class="btn-primary-action" style="margin-top: 10px;">
-          Place Order & Deliver (5-8 Mins) ➔
+          Place Order • Quick / Instant Delivery ➔
         </button>
       </form>
     </div>
@@ -259,7 +289,7 @@
       <div class="modal-header">
         <div>
           <h3>📍 Choose Your Society</h3>
-          <p style="font-size: 11px; color: #5b6b82;">Direct society delivery</p>
+          <p style="font-size: 11px; color: #5b6b82;">Available for Fortune Prime, Fortune Residency &amp; Others</p>
         </div>
         <button class="modal-close-btn" onclick="closeSocietyModal()">✕</button>
       </div>
@@ -275,24 +305,27 @@
       <div style="display: flex; justify-content: flex-end;">
         <button class="modal-close-btn" onclick="window.gsmPwa && window.gsmPwa.dismissAutoInstallPopup()">✕</button>
       </div>
-      <img src="/static/images/icon-192.png" alt="Guruji Supermart App" style="width: 82px; height: 82px; border-radius: 20px; margin: 0 auto 12px auto; box-shadow: 0 8px 20px rgba(8,37,76,0.16); border: 1px solid #dbe4f0;">
-      <h3 style="font-size: 20px; font-weight: 900; color: var(--primary-navy); margin-bottom: 6px;">
-        Download Guruji Supermart App
+      <img src="/static/images/icon-192.png?v=20261217_1" alt="Guruji Superstore App" style="width: 110px; height: 110px; border-radius: 22px; margin: 0 auto 12px auto; box-shadow: 0 8px 20px rgba(8,37,76,0.16); border: 1px solid #dbe4f0;">
+      <h3 style="font-size: 22px; font-weight: 900; color: var(--primary-navy); margin-bottom: 4px;">
+        Guruji Superstore
       </h3>
+      <p style="font-size: 12px; font-weight: 700; color: var(--accent-orange); margin-bottom: 8px; letter-spacing: 0.3px;">
+        Daily Necessities • Better Living
+      </p>
       <p style="font-size: 13px; color: #475569; line-height: 1.45; margin-bottom: 14px;">
-        Get 1-tap access from your phone home screen for <strong>5–8 min flat delivery</strong> inside <strong>Fortune Residency</strong>!
+        Install our 1-tap app for <strong>NO Minimum Order Value</strong> &amp; <strong>Quick / Instant Delivery</strong> in Fortune Prime &amp; Fortune Residency!
       </p>
 
-      <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; font-size: 11.5px; font-weight: 700; color: #08254c;">
-        <span style="background: #eef4fc; padding: 5px 10px; border-radius: 16px;">⚡ Instant Launch</span>
-        <span style="background: #ecfdf5; color: #166534; padding: 5px 10px; border-radius: 16px;">📦 Live Flat Tracking</span>
-        <span style="background: #fff3ed; color: #b43b00; padding: 5px 10px; border-radius: 16px;">🏷️ Exclusive Coupons</span>
+      <div style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; font-size: 11.5px; font-weight: 700; color: #08254c;">
+        <span style="background: #fff3ed; color: #b43b00; padding: 5px 10px; border-radius: 16px;">🪙 No Minimum Order</span>
+        <span style="background: #eef4fc; padding: 5px 10px; border-radius: 16px;">⚡ Quick / Instant Delivery</span>
+        <span style="background: #ecfdf5; color: #166534; padding: 5px 10px; border-radius: 16px;">📦 Live Tracking</span>
       </div>
 
       <div id="pwa-manual-guide" style="display: none; text-align: left; background: #f8fafc; border: 1.5px dashed #ff5722; border-radius: 12px; padding: 12px; font-size: 12.5px; color: #1e293b; line-height: 1.55; margin-bottom: 14px;"></div>
 
       <button type="button" class="btn-primary-action" onclick="window.gsmPwa && window.gsmPwa.triggerAppInstall(false)">
-        📲 Download & Install App
+        📲 Download &amp; Install App
       </button>
       <button type="button" onclick="window.gsmPwa && window.gsmPwa.dismissAutoInstallPopup()" style="margin-top: 10px; background: none; border: none; color: #64748b; font-size: 12.5px; font-weight: 600; cursor: pointer; padding: 6px;">
         Continue in Browser
@@ -327,14 +360,15 @@
       <a href="/">Home Store</a>
       <a href="/track">Track Order</a>
       <a href="javascript:void(0)" class="pwa-install-trigger" data-display="inline" onclick="window.gsmPwa && window.gsmPwa.openInstallPopup()">📲 Download App</a>
-      <a id="footer-wa-link" href="https://wa.me/919818854321" target="_blank">WhatsApp Store</a>
+      <a id="footer-wa-link" href="https://wa.me/919717812829" target="_blank">💬 WhatsApp (+91-9717812829)</a>
+      <a id="footer-call-link" href="tel:+919717812829">📞 Call Store</a>
       <a href="/admin" target="_blank" style="color: #ff9800;">Merchant Admin</a>
     </div>
-    <p><strong>Guruji Supermart</strong> • Daily Necessities • Better Living</p>
-    <p style="font-size: 11px; margin-top: 6px; opacity: 0.8;">Delivering inside Fortune Residency, Rajnagar Extension</p>
+    <p><strong>Guruji Superstore</strong> • Daily Necessities • Better Living</p>
+    <p style="font-size: 11px; margin-top: 6px; opacity: 0.85;">NO Minimum Order Value • Quick / Instant Delivery for Fortune Prime, Fortune Residency &amp; Others</p>
   </footer>
 
-  <script src="/static/js/pwa.js?v=20261216_4"></script>
-  <script src="/static/js/app.js?v=20261216_4"></script>
+  <script src="/static/js/pwa.js?v=20261217_1"></script>
+  <script src="/static/js/app.js?v=20261217_1"></script>
 </body>
 </html>

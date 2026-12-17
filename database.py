@@ -471,13 +471,13 @@ def create_order(customer_name: str, phone_number: str, society_name: str, tower
     # Generate collision-safe Order ID using IST date
     ist_now = now_ist()
     date_str = ist_now.strftime("%y%m%d")
-    cursor.execute("SELECT id FROM orders WHERE id LIKE ?", (f"GSM-{date_str}-%",))
+    cursor.execute("SELECT id FROM orders WHERE id LIKE ?", (f"GSS-{date_str}-%",))
     max_seq = 0
     for r in cursor.fetchall():
         parts = r['id'].split("-")
         if len(parts) == 3 and parts[2].isdigit():
             max_seq = max(max_seq, int(parts[2]))
-    order_id = f"GSM-{date_str}-{max_seq + 1:03d}"
+    order_id = f"GSS-{date_str}-{max_seq + 1:03d}"
 
     # Delivery fee tier calculation
     tier_info = calculate_delivery_fee(subtotal)
@@ -625,7 +625,7 @@ def get_societies(active_only: bool = True):
     conn.close()
     return [dict(r) for r in rows]
 
-def add_society(name: str, delivery_mins: int = 8):
+def add_society(name: str, delivery_mins: int = 0):
     conn = get_db()
     cursor = conn.cursor()
     try:
