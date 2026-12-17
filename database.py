@@ -122,6 +122,21 @@ def init_db():
     );
     """)
 
+    # 8. Running Promotional Banners Table
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS banners (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        subtitle TEXT DEFAULT '',
+        image_url TEXT NOT NULL,
+        badge_text TEXT DEFAULT '',
+        link_url TEXT DEFAULT '',
+        sort_order INTEGER DEFAULT 0,
+        is_active INTEGER DEFAULT 1,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    """)
+
     # Column migrations for existing databases
     cursor.execute("PRAGMA table_info(orders)")
     existing_cols = [r["name"] for r in cursor.fetchall()]
@@ -644,6 +659,58 @@ def delete_society(society_id: int):
     conn.commit()
     conn.close()
     return True
+
+# Running Promotional Banners
+def get_banners(active_only: bool = True):
+    conn = get_db()
+    cursor = conn.cursor()
+    query = "SELECT * FROM banners"
+    if active_only:
+        query += " WHERE is_active = 1"
+    query += " ORDER BY sort_order ASC, id ASC"
+    cursor.execute(query)
+    rows = cursor.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+def add_banner(data: dict):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        INSERT INTO banners (title, subtitle, image_url, badge_text, link_url, sort_order, is_active, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        data.get("title", "").strip() or "Store Offer",
+        data.get("subtitle", "").strip(),
+        data.get("image_url", "").strip(),
+        data.get("badge_text", "").strip(),
+        data.get("link_url", "").strip(),
+        int(data.get("sort_order", 0) or 0),
+        int(data.get("is_active", 1) if data.get("is_active") is not None else 1),
+        now_ist().strftime("%Y-%m-%d %H:%M:%S")
+    ))
+    new_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    return new_id
+
+def toggle_banner_status(banner_id: int):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("UPDATE banners SET is_active = CASE WHEN is_active = 1 THEN 0 ELSE 1 END WHERE id = ?", (banner_id,))
+    changed = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return changed
+
+def delete_banner(banner_id: int):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM banners WHERE id = ?", (banner_id,))
+    deleted = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return deleted
 
 # Settings
 def get_settings():

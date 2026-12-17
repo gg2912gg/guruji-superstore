@@ -4,6 +4,9 @@ const state = {
   categories: [],
   societies: [],
   coupons: [],
+  banners: [],
+  bannerIndex: 0,
+  bannerTimer: null,
   settings: {},
   deliveryInfo: { fee: 0, label: "Free Delivery", free_threshold: 0, amount_needed_for_free: 0 },
   appliedCoupon: null, // { code, discount, title, terms }
@@ -17,6 +20,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   syncStickyCategoryOffset();
   window.addEventListener("resize", syncStickyCategoryOffset);
   await loadStoreSettings();
+  await loadBanners();
   await loadSocieties();
   await loadCategories();
   await loadCoupons();
@@ -41,7 +45,7 @@ async function loadStoreSettings() {
     state.settings = await res.json();
     
     const statusEl = document.getElementById("store-status-badge");
-    const eta = state.settings.delivery_eta || "Quick / Instant Delivery";
+    const eta = state.settings.delivery_eta || "Instant Delivery";
     if (statusEl) {
       if (state.settings.store_open === "1") {
         statusEl.innerHTML = `<span class="live-beacon"></span> Open Now • ${eta}`;
@@ -72,6 +76,115 @@ async function loadStoreSettings() {
     if (heroCall && cleanTel) heroCall.href = `tel:${cleanTel}`;
   } catch (err) {
     console.error("Failed to load settings:", err);
+  }
+}
+
+// Load & Run Promotional Banners Carousel
+async function loadBanners() {
+  try {
+    const res = await fetch("/api/banners");
+    const list = await res.json();
+    state.banners = Array.isArray(list) ? list : [];
+    renderBannerCarousel();
+  } catch (err) {
+    console.error("Failed to load banners:", err);
+  }
+}
+
+function renderBannerCarousel() {
+  const section = document.getElementById("banner-carousel-section");
+  const track = document.getElementById("banner-carousel-track");
+  const dots = document.getElementById("banner-carousel-dots");
+  const box = document.getElementById("promo-banners-carousel");
+  if (!section || !track || !dots) return;
+
+  if (!state.banners || state.banners.length === 0) {
+    section.style.display = "none";
+    stopBannerAutoSlide();
+    return;
+  }
+
+  section.style.display = "block";
+  state.bannerIndex = 0;
+
+  track.innerHTML = state.banners.map(b => {
+    const href = b.link_url && b.link_url.trim() ? b.link_url.trim() : "#products-grid";
+    const isExternal = href.startsWith("http");
+
+    return `
+      <a href="${href}" ${isExternal ? 'target="_blank" rel="noopener"' : ''} class="banner-slide" title="${b.title || 'Guruji Superstore Offer'}">
+        <img src="${b.image_url}" alt="${b.title || 'Guruji Superstore Offer'}">
+      </a>
+    `;
+  }).join("");
+
+  const multi = state.banners.length > 1;
+  dots.innerHTML = multi ? state.banners.map((_, idx) =>
+    `<button type="button" class="banner-dot ${idx === 0 ? 'active' : ''}" onclick="goToBanner(${idx})" aria-label="Banner ${idx + 1}"></button>`
+  ).join("") : "";
+
+  const prevBtn = box?.querySelector(".banner-arrow-prev");
+  const nextBtn = box?.querySelector(".banner-arrow-next");
+  if (prevBtn) prevBtn.style.display = multi ? "" : "none";
+  if (nextBtn) nextBtn.style.display = multi ? "" : "none";
+
+  updateBannerTransform();
+
+  if (box && !box.dataset.carouselBound) {
+    box.dataset.carouselBound = "1";
+    box.addEventListener("mouseenter", stopBannerAutoSlide);
+    box.addEventListener("mouseleave", startBannerAutoSlide);
+    let touchStartX = 0;
+    box.addEventListener("touchstart", (e) => {
+      touchStartX = e.changedTouches[0].clientX;
+      stopBannerAutoSlide();
+    }, { passive: true });
+    box.addEventListener("touchend", (e) => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 40) {
+        if (dx < 0) nextBanner();
+        else prevBanner();
+      }
+      startBannerAutoSlide();
+    }, { passive: true });
+  }
+
+  startBannerAutoSlide();
+}
+
+function updateBannerTransform() {
+  const track = document.getElementById("banner-carousel-track");
+  if (track) track.style.transform = `translateX(-${state.bannerIndex * 100}%)`;
+  document.querySelectorAll("#banner-carousel-dots .banner-dot").forEach((dot, idx) => {
+    dot.classList.toggle("active", idx === state.bannerIndex);
+  });
+}
+
+function goToBanner(idx) {
+  if (!state.banners.length) return;
+  state.bannerIndex = (idx + state.banners.length) % state.banners.length;
+  updateBannerTransform();
+}
+
+function nextBanner() {
+  goToBanner(state.bannerIndex + 1);
+}
+
+function prevBanner() {
+  goToBanner(state.bannerIndex - 1);
+}
+
+function startBannerAutoSlide() {
+  stopBannerAutoSlide();
+  if (state.banners.length > 1) {
+    state.bannerTimer = setInterval(nextBanner, 4500);
+  }
+}
+
+function stopBannerAutoSlide() {
+  if (state.bannerTimer) {
+    clearInterval(state.bannerTimer);
+    state.bannerTimer = null;
   }
 }
 
@@ -276,7 +389,7 @@ function renderProducts() {
                loading="lazy" 
                onerror="this.src='https://images.unsplash.com/photo-1542838132-92c53300491e?w=300&auto=format&fit=crop&q=80'">
           ${hasDiscount ? `<span class="badge-discount">${discountPercent}% OFF</span>` : ''}
-          <span class="badge-fast">⚡ Quick</span>
+          <span class="badge-fast">⚡ Instant</span>
         </div>
 
         <div class="product-info">
@@ -461,7 +574,7 @@ function renderDeliveryMeter() {
   } else {
     meterEl.innerHTML = `
       <div class="meter-text" style="color: #15803d;">
-        <span>⚡ <strong>Quick / Instant Delivery</strong> • NO Minimum Order Value</span>
+        <span>⚡ <strong>Instant Delivery</strong> • NO Min Order • ₹0 Handling</span>
       </div>
     `;
   }
@@ -492,7 +605,7 @@ function renderCartModalItems() {
       <div style="text-align: center; padding: 36px 0;">
         <div style="font-size: 38px; margin-bottom: 8px;">🛒</div>
         <p style="font-weight: 800; font-size: 15px; color: #1e293b;">Your cart is empty</p>
-        <p style="font-size: 12px; color: #64748b; margin-top: 4px;">NO Minimum Order Value — Add even 1 item for Quick / Instant Delivery!</p>
+        <p style="font-size: 12px; color: #64748b; margin-top: 4px;">NO Minimum Order Value &amp; ₹0 Handling Charge — Add even 1 item for Instant Delivery!</p>
       </div>
     `;
     if (btnCheckout) btnCheckout.style.display = "none";
@@ -811,7 +924,7 @@ async function submitOrder(e) {
   } catch (err) {
     alert("Error placing order: " + err.message);
     btnSubmit.disabled = false;
-    btnSubmit.innerHTML = `<span>Place Order • Quick / Instant Delivery ➔</span>`;
+    btnSubmit.innerHTML = `<span>Place Order • Instant Delivery ➔</span>`;
   }
 }
 
@@ -830,7 +943,7 @@ function openSocietyModal() {
         <p style="font-size: 11px; color: #64748b;">${s.name === 'Others' ? 'Other nearby society • Specify in Tower/Notes' : 'No Minimum Order Value • Direct Flat Delivery'}</p>
       </div>
       <span style="font-size: 11px; font-weight: 800; color: #0c831f; background: #dcfce7; padding: 4px 10px; border-radius: 8px; white-space: nowrap;">
-        ⚡ Quick Delivery
+        ⚡ Instant Delivery
       </span>
     </div>
   `).join("");

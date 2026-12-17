@@ -1,6 +1,6 @@
 from database import (
     init_db, get_db, add_society, insert_setting_if_missing,
-    set_delivery_tiers
+    set_delivery_tiers, add_banner
 )
 
 # Fortune Prime, Fortune Residency, and Others option
@@ -21,6 +21,36 @@ DEFAULT_COUPONS = []
 
 # Merchant starts clean with fresh listings via Admin / Barcode Scanner
 INITIAL_PRODUCTS = []
+
+DEFAULT_BANNERS = [
+    {
+        "title": "NO MINIMUM ORDER VALUE",
+        "subtitle": "Order even 1 single item! No minimum cart limit.",
+        "image_url": "/static/images/banners/banner-1.png",
+        "badge_text": "NO MIN ORDER",
+        "link_url": "#products-container",
+        "sort_order": 1,
+        "is_active": 1,
+    },
+    {
+        "title": "₹0 HANDLING CHARGE",
+        "subtitle": "No hidden charges, surge fees, or packing fees.",
+        "image_url": "/static/images/banners/banner-2.png",
+        "badge_text": "₹0 HANDLING",
+        "link_url": "#products-container",
+        "sort_order": 2,
+        "is_active": 1,
+    },
+    {
+        "title": "FORTUNE PRIME & FORTUNE RESIDENCY",
+        "subtitle": "Instant Delivery directly to your flat or WhatsApp +91-9717812829",
+        "image_url": "/static/images/banners/banner-3.png",
+        "badge_text": "INSTANT DELIVERY",
+        "link_url": "https://wa.me/919717812829",
+        "sort_order": 3,
+        "is_active": 1,
+    },
+]
 
 BUCKET_PRESETS = {
     "morning_dairy": {
@@ -85,13 +115,13 @@ def seed():
     # 2. Seed Store Settings only if missing (preserve admin updates)
     default_settings = {
         "store_name": "Guruji Superstore",
-        "store_tagline": "NO MINIMUM ORDER VALUE • Quick / Instant Delivery",
+        "store_tagline": "NO MINIMUM ORDER VALUE • ₹0 Handling Charge • Instant Delivery",
         "store_open": "1",
         "min_order_value": "0",
         "store_phone": "+91-9717812829",
         "whatsapp_number": "919717812829",
         "delivery_area": "Fortune Prime, Fortune Residency & Nearby, Rajnagar Extension",
-        "delivery_eta": "Quick / Instant Delivery",
+        "delivery_eta": "Instant Delivery",
         "admin_pin": "2607"
     }
     for k, v in default_settings.items():
@@ -102,9 +132,14 @@ def seed():
     cursor = conn.cursor()
     cursor.execute("SELECT COUNT(*) as count FROM delivery_tiers")
     tiers_count = cursor.fetchone()['count']
+    cursor.execute("SELECT COUNT(*) as count FROM banners")
+    banners_count = cursor.fetchone()['count']
     conn.close()
     if tiers_count == 0:
         set_delivery_tiers(DEFAULT_DELIVERY_TIERS)
+    if banners_count == 0:
+        for b in DEFAULT_BANNERS:
+            add_banner(b)
 
 if __name__ == "__main__":
     seed()

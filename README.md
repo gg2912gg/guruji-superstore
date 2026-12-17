@@ -1,20 +1,21 @@
 # 🛒 Guruji Superstore — Fortune Prime & Fortune Residency
 
-A hyper-local, society-first quick commerce storefront & app designed specifically for **Guruji Superstore** with **NO MINIMUM ORDER VALUE** and **Quick / Instant Delivery** across **Fortune Prime**, **Fortune Residency**, and nearby Rajnagar Extension, Ghaziabad.
+A hyper-local, society-first quick commerce storefront & app designed specifically for **Guruji Superstore** with **NO MINIMUM ORDER VALUE**, **₹0 Handling Charge (No Hidden Charges)**, and **Instant Delivery** across **Fortune Prime**, **Fortune Residency**, and nearby Rajnagar Extension, Ghaziabad.
 
 ---
 
 ## 🌐 Live Store & Merchant Links
 
-- **Live Webstore & Installable App**: [https://guruji-supermart.onrender.com](https://guruji-supermart.onrender.com)
-- **Merchant Admin & Barcode Scanner**: [https://guruji-supermart.onrender.com/admin](https://guruji-supermart.onrender.com/admin) *(PIN: `2607`)*
-- **Live Order Tracking**: [https://guruji-supermart.onrender.com/track](https://guruji-supermart.onrender.com/track)
+- **Live Webstore & Installable App**: [https://guruji-superstore.onrender.com](https://guruji-superstore.onrender.com)
+- **Merchant Admin & Barcode Scanner**: [https://guruji-superstore.onrender.com/admin](https://guruji-superstore.onrender.com/admin) *(PIN: `2607`)*
+- **Live Order Tracking**: [https://guruji-superstore.onrender.com/track](https://guruji-superstore.onrender.com/track)
 - **Contact / WhatsApp**: `+91-9717812829`
 
 ---
 
 ## ⚡ Key Highlights
 - **NO MINIMUM ORDER VALUE**: Order even a single item with zero minimum cart requirement.
-- **Quick / Instant Delivery**: Direct flat-to-doorstep delivery for **Fortune Prime**, **Fortune Residency**, and **Others** option.
+- **₹0 HANDLING CHARGE**: No hidden charges, surge fees, or packing fees.
+- **Instant Delivery**: Direct flat-to-doorstep delivery for **Fortune Prime**, **Fortune Residency**, and **Others** option.
 - **Camera Barcode Scanner**: Scan shelf items directly from `/admin` to auto-fill product names, units, categories, and photos.
 - **Installable Mobile App (PWA)**: Automatic download/install prompt on open for Android, iOS, and Desktop.

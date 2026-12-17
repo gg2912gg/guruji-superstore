@@ -167,7 +167,7 @@ function updateStatusStepper(status) {
   const statusTextMap = {
     "RECEIVED": "Order Received 📋",
     "PACKING": `Packing at ${storeName} 📦`,
-    "OUT_FOR_DELIVERY": "Out for Quick / Instant Delivery 🛵",
+    "OUT_FOR_DELIVERY": "Out for Instant Delivery 🛵",
     "DELIVERED": "Delivered to your doorstep 🎉",
     "CANCELLED": "Order Cancelled ❌"
   };

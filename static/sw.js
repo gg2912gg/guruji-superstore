@@ -1,4 +1,4 @@
-const CACHE_NAME = "guruji-superstore-app-v2";
+const CACHE_NAME = "guruji-superstore-app-v3";
 const PRECACHE_ASSETS = [
   "/static/images/logo.png",
   "/static/images/icon-192.png",

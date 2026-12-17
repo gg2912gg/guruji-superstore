@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Guruji Superstore | Merchant Control & Dispatch</title>
-  <link rel="manifest" href="/admin-manifest.webmanifest?v=20261217_1">
+  <link rel="manifest" href="/admin-manifest.webmanifest?v=20261217_2">
   <meta name="theme-color" content="#0a0f1d">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Guruji Admin">
-  <link rel="apple-touch-icon" href="/static/images/apple-touch-icon.png?v=20261217_1">
-  <link rel="icon" type="image/png" href="/static/images/favicon.png?v=20261217_1">
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261217_1">
+  <link rel="apple-touch-icon" href="/static/images/apple-touch-icon.png?v=20261217_2">
+  <link rel="icon" type="image/png" href="/static/images/favicon.png?v=20261217_2">
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261217_2">
   <style>
     body { background-color: #f1f5f9; padding-bottom: 40px; }
     .admin-navbar {
@@ -173,7 +173,7 @@
   <!-- Admin Top Bar -->
   <nav class="admin-navbar">
     <div class="admin-brand">
-      <img src="/static/images/logo.png?v=20261217_1" alt="Guruji Superstore" style="height: 38px; width: auto; background: white; padding: 2px 8px; border-radius: 8px;">
+      <img src="/static/images/logo.png?v=20261217_2" alt="Guruji Superstore" style="height: 38px; width: auto; background: white; padding: 2px 8px; border-radius: 8px;">
       <div>
         <h2 style="font-size: 15px; margin: 0;">Guruji Superstore • Merchant Control</h2>
         <span style="font-size: 11px; color: #94a3b8;">Fortune Prime &amp; Fortune Residency</span>
@@ -253,6 +253,9 @@
     </button>
     <button class="admin-nav-tab" data-target="panel-societies">
       🏢 Societies List
+    </button>
+    <button class="admin-nav-tab" data-target="panel-banners">
+      🖼️ Running Banners
     </button>
     <button class="admin-nav-tab" data-target="panel-settings">
       ⚙️ Store Settings
@@ -468,7 +471,54 @@
       </div>
     </div>
 
-    <!-- TAB 7: STORE SETTINGS -->
+    <!-- TAB 7: RUNNING BANNERS -->
+    <div id="panel-banners" class="admin-view-panel" style="display: none;">
+      <div style="background: white; border-radius: 16px; padding: 20px; border: 1px solid #e2e8f0; margin-bottom: 20px;">
+        <h3 style="font-size: 18px; font-weight: 850; color: #0f172a; margin-bottom: 4px;">
+          🖼️ Top Running Promotional Banners
+        </h3>
+        <p style="font-size: 12.5px; color: #64748b; margin-bottom: 16px;">
+          Upload your own custom offer banners (recommended size: <strong>1200×400</strong> or <strong>3:1 wide landscape</strong>) or paste an image URL. Active banners auto-slide at the top of Guruji Superstore.
+        </p>
+
+        <form id="add-banner-form" style="background: #f8fafc; border-radius: 14px; padding: 16px; border: 1px solid #e2e8f0; margin-bottom: 20px;">
+          <div class="form-row-2">
+            <div class="form-group">
+              <label>Upload Banner Image (From Phone / PC)</label>
+              <input type="file" id="new-banner-file" accept="image/*" class="form-input" style="background: white;">
+            </div>
+            <div class="form-group">
+              <label>Or Paste Image URL</label>
+              <input type="url" id="new-banner-url" class="form-input" placeholder="https://..." oninput="previewBannerUrl()">
+            </div>
+          </div>
+
+          <img id="new-banner-preview" alt="Banner Preview" style="display: none; width: 100%; max-width: 560px; aspect-ratio: 3 / 1; object-fit: cover; border-radius: 12px; border: 1.5px solid #cbd5e1; margin-bottom: 12px;">
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label>Banner Label / Title <span class="req">*</span></label>
+              <input type="text" id="new-banner-title" class="form-input" placeholder="e.g. No Minimum Order Offer" required>
+            </div>
+            <div class="form-group">
+              <label>Optional Click Link</label>
+              <input type="text" id="new-banner-link" class="form-input" placeholder="e.g. #products-grid or https://wa.me/919717812829">
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary-action" style="width: auto; padding: 11px 22px;">
+            🖼️ Publish Running Banner
+          </button>
+        </form>
+
+        <h4 style="font-size: 14px; font-weight: 800; color: #0f172a; margin-bottom: 10px;">Active &amp; Saved Banners</h4>
+        <div id="admin-banners-list">
+          <!-- Dynamic banner cards -->
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 8: STORE SETTINGS -->
     <div id="panel-settings" class="admin-view-panel" style="display: none;">
       <div style="background: white; border-radius: 16px; padding: 24px; border: 1px solid #e2e8f0; max-width: 600px;">
         <h3 style="font-size: 18px; font-weight: 850; color: #0f172a; margin-bottom: 16px;">⚙️ Store Profile & Contact</h3>
@@ -726,8 +776,8 @@
     </div>
   </div>
 
-  <script src="/static/js/pwa.js?v=20261217_1"></script>
-  <script src="/static/js/vendor/html5-qrcode.min.js?v=20261217_1"></script>
-  <script src="/static/js/admin.js?v=20261217_1"></script>
+  <script src="/static/js/pwa.js?v=20261217_2"></script>
+  <script src="/static/js/vendor/html5-qrcode.min.js?v=20261217_2"></script>
+  <script src="/static/js/admin.js?v=20261217_2"></script>
 </body>
 </html>

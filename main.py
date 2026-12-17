@@ -20,7 +20,7 @@ import seed_data
 db.init_db()
 seed_data.seed()
 
-app = FastAPI(title="Guruji Superstore - Quick / Instant Delivery")
+app = FastAPI(title="Guruji Superstore - Instant Delivery")
 
 app.add_middleware(
     CORSMiddleware,
@@ -152,6 +152,15 @@ class BulkAddRequest(BaseModel):
     bucket_key: Optional[str] = None
     raw_text: Optional[str] = None
 
+class BannerCreateModel(BaseModel):
+    title: str
+    subtitle: Optional[str] = ""
+    image_url: str
+    badge_text: Optional[str] = ""
+    link_url: Optional[str] = ""
+    sort_order: Optional[int] = 0
+    is_active: Optional[int] = 1
+
 # HTML Page Routes
 @app.get("/", response_class=HTMLResponse)
 async def serve_storefront():
@@ -211,6 +220,10 @@ async def get_settings():
 @app.get("/api/societies")
 async def get_societies():
     return db.get_societies(active_only=True)
+
+@app.get("/api/banners")
+async def get_public_banners():
+    return db.get_banners(active_only=True)
 
 @app.get("/api/categories")
 async def get_categories():
@@ -403,7 +416,7 @@ def _fetch_json_url(url: str, timeout: float = 5.0) -> Optional[Dict[str, Any]]:
     try:
         req = urllib.request.Request(
             url,
-            headers={"User-Agent": "GurujiSuperstore/1.0 (+https://guruji-supermart.onrender.com)"}
+            headers={"User-Agent": "GurujiSuperstore/1.0 (+https://guruji-superstore.onrender.com)"}
         )
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             if resp.status == 200:
@@ -696,6 +709,31 @@ async def add_new_society(name: str = Query(...), delivery_mins: int = Query(0))
 @app.delete("/api/admin/societies/{society_id}")
 async def remove_society(society_id: int):
     db.delete_society(society_id)
+    return {"success": True}
+
+@app.get("/api/admin/banners")
+async def admin_get_banners():
+    return db.get_banners(active_only=False)
+
+@app.post("/api/admin/banners")
+async def create_admin_banner(payload: BannerCreateModel):
+    if not payload.image_url or not payload.image_url.strip():
+        raise HTTPException(status_code=400, detail="Banner image URL or file is required")
+    banner_id = db.add_banner(payload.dict())
+    return {"success": True, "id": banner_id}
+
+@app.post("/api/admin/banners/{banner_id}/toggle")
+async def toggle_admin_banner(banner_id: int):
+    ok = db.toggle_banner_status(banner_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Banner not found")
+    return {"success": True}
+
+@app.delete("/api/admin/banners/{banner_id}")
+async def delete_admin_banner(banner_id: int):
+    ok = db.delete_banner(banner_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Banner not found")
     return {"success": True}
 
 # WebSocket Endpoint

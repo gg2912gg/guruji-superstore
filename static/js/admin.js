@@ -2,6 +2,7 @@
 let adminOrders = [];
 let adminProducts = [];
 let adminSocieties = [];
+let adminBanners = [];
 let adminCoupons = [];
 let adminDeliveryTiers = [];
 let adminStats = {};
@@ -104,6 +105,7 @@ async function loadAdminData() {
     fetchOrders(),
     fetchProducts(),
     fetchSocieties(),
+    fetchBanners(),
     fetchCoupons(),
     fetchDeliveryTiers(),
     fetchSettings(),
@@ -436,7 +438,7 @@ function printOrderSlip(orderId) {
       <div class="dashed"></div>
       <div class="center" style="font-size: 11px;">
         *** Thank you for shopping local! ***<br>
-        Quick / Instant Delivery • NO Minimum Order Value
+        Instant Delivery • NO Minimum Order Value • ₹0 Handling Charge
       </div>
       <script>
         window.onload = function() { window.print(); }
@@ -1111,7 +1113,7 @@ async function fetchSocieties() {
         <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: white; border: 1.5px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px;">
           <div>
             <strong style="font-size: 14px; color: #0f172a;">📍 ${s.name}</strong>
-            <span style="display: block; font-size: 11px; color: #0c831f; font-weight: 700; margin-top: 2px;">⚡ Quick / Instant Delivery</span>
+            <span style="display: block; font-size: 11px; color: #0c831f; font-weight: 700; margin-top: 2px;">⚡ Instant Delivery</span>
           </div>
           ${adminSocieties.length > 1 ? `
             <button class="btn-micro" style="background: #fee2e2; color: #dc2626; cursor: pointer;" onclick="deleteSociety(${s.id})">
@@ -1123,6 +1125,156 @@ async function fetchSocieties() {
     }
   } catch (err) {
     console.error("Failed to fetch societies", err);
+  }
+}
+
+// Running Promotional Banners Management
+let pendingBannerDataUrl = "";
+
+function previewBannerUrl() {
+  const url = document.getElementById("new-banner-url")?.value.trim();
+  const preview = document.getElementById("new-banner-preview");
+  if (url && preview) {
+    pendingBannerDataUrl = "";
+    preview.src = url;
+    preview.style.display = "block";
+  }
+}
+
+function handleBannerFileSelect(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const rawDataUrl = reader.result;
+    // Compress large uploads nicely to <= 1200px wide JPEG for fast storefront loads
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 1200;
+      const scale = img.width > maxW ? (maxW / img.width) : 1;
+      const w = Math.round(img.width * scale);
+      const h = Math.round(img.height * scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      pendingBannerDataUrl = canvas.toDataURL("image/jpeg", 0.86);
+      const preview = document.getElementById("new-banner-preview");
+      if (preview) {
+        preview.src = pendingBannerDataUrl;
+        preview.style.display = "block";
+      }
+    };
+    img.src = rawDataUrl;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function fetchBanners() {
+  try {
+    const res = await fetch("/api/admin/banners");
+    adminBanners = await res.json();
+    renderBannersList();
+  } catch (err) {
+    console.error("Failed to fetch banners", err);
+  }
+}
+
+function renderBannersList() {
+  const container = document.getElementById("admin-banners-list");
+  if (!container) return;
+
+  if (!adminBanners || adminBanners.length === 0) {
+    container.innerHTML = `<div style="text-align:center; padding: 24px; color: #64748b; border: 1px dashed #cbd5e1; border-radius: 12px;">No banners yet. Upload or add a banner above to display at the top of your storefront!</div>`;
+    return;
+  }
+
+  container.innerHTML = adminBanners.map(b => {
+    const active = b.is_active === 1;
+    return `
+      <div style="display: flex; gap: 14px; align-items: center; padding: 12px; background: white; border: 1.5px solid ${active ? '#bbf7d0' : '#e2e8f0'}; border-radius: 12px; margin-bottom: 10px; flex-wrap: wrap;">
+        <img src="${b.image_url}" alt="${b.title}" style="width: 180px; height: 60px; object-fit: cover; border-radius: 8px; border: 1px solid #e2e8f0; flex-shrink: 0;">
+        <div style="flex: 1; min-width: 180px;">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 3px;">
+            <strong style="font-size: 14px; color: #0f172a;">${b.title}</strong>
+            <span style="font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 10px; background: ${active ? '#dcfce7' : '#f1f5f9'}; color: ${active ? '#166534' : '#64748b'};">
+              ${active ? 'ACTIVE ON STORE' : 'PAUSED'}
+            </span>
+          </div>
+          ${b.link_url ? `<span style="font-size: 11px; color: #64748b;">Link: ${b.link_url}</span>` : `<span style="font-size: 11px; color: #94a3b8;">Displays in top carousel</span>`}
+        </div>
+        <div style="display: flex; gap: 6px;">
+          <button class="btn-micro" style="background: ${active ? '#fef3c7' : '#dcfce7'}; color: ${active ? '#92400e' : '#166534'}; cursor: pointer;" onclick="toggleBanner(${b.id})">
+            ${active ? '⏸ Pause' : '▶ Activate'}
+          </button>
+          <button class="btn-micro" style="background: #fee2e2; color: #dc2626; cursor: pointer;" onclick="deleteBanner(${b.id})">
+            🗑️ Delete
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function submitNewBanner(e) {
+  e.preventDefault();
+  const urlInput = document.getElementById("new-banner-url")?.value.trim();
+  const title = document.getElementById("new-banner-title")?.value.trim();
+  const linkUrl = document.getElementById("new-banner-link")?.value.trim() || "#products-grid";
+  const imageUrl = pendingBannerDataUrl || urlInput;
+
+  if (!imageUrl) {
+    alert("Please upload a banner image file or paste an image URL first.");
+    return;
+  }
+
+  try {
+    const res = await fetch("/api/admin/banners", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: title || "Store Offer",
+        subtitle: "",
+        image_url: imageUrl,
+        link_url: linkUrl,
+        is_active: 1
+      })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      pendingBannerDataUrl = "";
+      document.getElementById("add-banner-form")?.reset();
+      const preview = document.getElementById("new-banner-preview");
+      if (preview) preview.style.display = "none";
+      await fetchBanners();
+      alert("Banner published to the top carousel!");
+    } else {
+      alert("Error saving banner: " + (data.detail || "Failed"));
+    }
+  } catch (err) {
+    alert("Error: " + err.message);
+  }
+}
+
+async function toggleBanner(id) {
+  try {
+    await fetch(`/api/admin/banners/${id}/toggle`, { method: "POST" });
+    await fetchBanners();
+  } catch (err) {
+    alert("Failed to toggle banner");
+  }
+}
+
+async function deleteBanner(id) {
+  if (!confirm("Delete this promotional banner permanently?")) return;
+  try {
+    await fetch(`/api/admin/banners/${id}`, { method: "DELETE" });
+    await fetchBanners();
+  } catch (err) {
+    alert("Failed to delete banner");
   }
 }
 
@@ -1411,6 +1563,8 @@ function setupEventListeners() {
   document.getElementById("tier-pricing-form")?.addEventListener("submit", saveCustomTiers);
   document.getElementById("bulk-text-form")?.addEventListener("submit", submitBulkText);
   document.getElementById("add-society-form")?.addEventListener("submit", addSocietySubmit);
+  document.getElementById("add-banner-form")?.addEventListener("submit", submitNewBanner);
+  document.getElementById("new-banner-file")?.addEventListener("change", handleBannerFileSelect);
   document.getElementById("general-settings-form")?.addEventListener("submit", saveGeneralSettings);
   document.getElementById("toggle-store-open")?.addEventListener("change", toggleStoreOpenState);
 
