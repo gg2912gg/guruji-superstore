@@ -15,14 +15,25 @@ except ImportError:
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 USE_POSTGRES = DATABASE_URL.startswith(("postgres://", "postgresql://"))
 
+import threading
+import atexit
+
 if USE_POSTGRES:
     import psycopg
     from psycopg import errors as pg_errors
     from psycopg.rows import dict_row
+    try:
+        from psycopg_pool import ConnectionPool
+    except ImportError:
+        ConnectionPool = None
     INTEGRITY_ERRORS = (sqlite3.IntegrityError, pg_errors.IntegrityError)
 else:
     psycopg = None
+    ConnectionPool = None
     INTEGRITY_ERRORS = (sqlite3.IntegrityError,)
+
+_pg_pool = None
+_pg_pool_lock = threading.Lock()
 
 DB_PATH = os.path.join(BASE_DIR, "store.db")
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -55,9 +66,10 @@ class _PgCursor:
         return self._cur.fetchall()
 
 class _PgConn:
-    """Thin wrapper around a psycopg connection matching sqlite3 context semantics."""
-    def __init__(self, raw_conn):
+    """Thin wrapper around a psycopg connection (pooled when psycopg_pool is available)."""
+    def __init__(self, raw_conn, pool=None):
         self._conn = raw_conn
+        self._pool = pool
 
     def cursor(self):
         return _PgCursor(self._conn.cursor())
@@ -69,10 +81,48 @@ class _PgConn:
         self._conn.rollback()
 
     def close(self):
-        self._conn.close()
+        if self._pool is not None:
+            try:
+                if psycopg is not None and self._conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+                    self._conn.rollback()
+            except Exception:
+                pass
+            self._pool.putconn(self._conn)
+        else:
+            self._conn.close()
+
+def _close_pg_pool():
+    global _pg_pool
+    if _pg_pool is not None:
+        try:
+            _pg_pool.close()
+        except Exception:
+            pass
+        _pg_pool = None
+
+atexit.register(_close_pg_pool)
+
+def _get_pg_pool():
+    global _pg_pool
+    if _pg_pool is None and ConnectionPool is not None:
+        with _pg_pool_lock:
+            if _pg_pool is None:
+                _pg_pool = ConnectionPool(
+                    DATABASE_URL,
+                    min_size=1,
+                    max_size=6,
+                    max_idle=240.0,
+                    kwargs={"row_factory": dict_row, "connect_timeout": 15},
+                    check=ConnectionPool.check_connection,
+                    open=True,
+                )
+    return _pg_pool
 
 def get_db():
     if USE_POSTGRES:
+        pool = _get_pg_pool()
+        if pool is not None:
+            return _PgConn(pool.getconn(), pool=pool)
         conn = psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=15)
         return _PgConn(conn)
     conn = sqlite3.connect(DB_PATH, timeout=15)

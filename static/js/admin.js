@@ -481,7 +481,7 @@ function renderInventoryTable() {
 
   let filtered = adminProducts;
 
-  if (catVal !== "ALL") {
+  if (catVal && catVal !== "ALL" && catVal !== "All") {
     filtered = filtered.filter(p => p.category === catVal);
   }
 
@@ -495,22 +495,39 @@ function renderInventoryTable() {
 
   document.getElementById("inventory-count-badge").innerText = `${filtered.length} products listed`;
 
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6" style="text-align: center; padding: 36px 16px; color: #64748b;">
+          <div style="font-size: 28px; margin-bottom: 6px;">📦</div>
+          <strong>No products match the active filter</strong>
+          <div style="margin-top: 8px;">
+            <button type="button" class="btn-micro" style="background: #eef4fc; color: #08254c; border: 1px solid #c2d6f0; cursor: pointer;" onclick="document.getElementById('inventory-search').value=''; document.getElementById('inventory-cat-filter').value='ALL'; renderInventoryTable();">
+              Show All Products
+            </button>
+          </div>
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
   tbody.innerHTML = filtered.map(p => `
     <tr>
       <td>
         <div style="display: flex; align-items: center; gap: 10px;">
-          <img src="${p.image_url || '/static/images/logo-mark.png'}" 
+          <img src="${escAdminHtml(p.image_url || '/static/images/logo-mark.png')}" 
                onerror="this.src='/static/images/logo-mark.png'"
                style="width: 38px; height: 38px; object-fit: contain; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px;">
           <div>
-            <strong style="color: #0f172a; font-size: 13px;">${p.name}</strong>
+            <strong style="color: #0f172a; font-size: 13px;">${escAdminHtml(p.name)}</strong>
             <span style="display: block; font-size: 11px; color: #64748b;">
-              ${p.category}${p.barcode ? ` • <code style="background:#f1f5f9;padding:1px 5px;border-radius:4px;">${p.barcode}</code>` : ''}
+              ${escAdminHtml(p.category)}${p.barcode ? ` • <code style="background:#f1f5f9;padding:1px 5px;border-radius:4px;">${escAdminHtml(p.barcode)}</code>` : ''}
             </span>
           </div>
         </div>
       </td>
-      <td><span style="font-size: 12px; font-weight: 700; color: #475569;">${p.unit}</span></td>
+      <td><span style="font-size: 12px; font-weight: 700; color: #475569;">${escAdminHtml(p.unit)}</span></td>
       <td>
         <div style="display: flex; align-items: center; gap: 4px;">
           <span style="font-size: 12px; color: #64748b;">₹</span>
@@ -530,7 +547,7 @@ function renderInventoryTable() {
       <td>
         <button class="btn-micro" 
                 style="background: ${p.is_available && p.stock_quantity > 0 ? '#dcfce7' : '#fee2e2'}; color: ${p.is_available && p.stock_quantity > 0 ? '#166534' : '#991b1b'}; font-weight: 700; cursor: pointer;"
-                onclick="toggleStock(${p.id})">
+                onclick="toggleStock(${p.id}, this)">
           ${p.is_available && p.stock_quantity > 0 ? `🟢 In Stock (${p.stock_quantity})` : `🔴 Out of Stock (${p.stock_quantity})`}
         </button>
       </td>
@@ -542,7 +559,7 @@ function renderInventoryTable() {
           <button class="btn-micro" style="background: #eef4fc; color: #08254c; border: 1px solid #c2d6f0; cursor: pointer;" onclick="openEditProductModal(${p.id})">
             ✏️ Edit
           </button>
-          <button class="btn-micro" style="background: #fee2e2; color: #dc2626; cursor: pointer;" onclick="deleteProduct(${p.id})">
+          <button class="btn-micro" style="background: #fee2e2; color: #dc2626; cursor: pointer;" onclick="deleteProduct(${p.id}, this)">
             🗑️
           </button>
         </div>
@@ -688,25 +705,50 @@ async function submitEditProduct(e) {
   }
 }
 
-async function toggleStock(productId) {
+async function toggleStock(productId, btn) {
+  if (btn) { btn.disabled = true; btn.innerText = "Updating..."; }
   try {
     const res = await fetch(`/api/admin/products/${productId}/toggle-stock`, { method: "POST" });
     if (res.ok) {
-      await Promise.all([fetchProducts(), fetchCategories(), fetchStats()]);
+      const data = await res.json();
+      const prod = adminProducts.find(p => p.id === productId);
+      if (prod) {
+        prod.is_available = data.is_available;
+        if (prod.is_available === 1 && prod.stock_quantity <= 0) {
+          prod.stock_quantity = 50;
+        }
+        renderInventoryTable();
+      } else {
+        await fetchProducts();
+      }
+      fetchCategories();
+      fetchStats();
+    } else {
+      if (btn) btn.disabled = false;
+      alert("Failed to toggle stock status");
     }
   } catch (err) {
+    if (btn) btn.disabled = false;
     alert("Failed to toggle stock status");
   }
 }
 
-async function deleteProduct(productId) {
+async function deleteProduct(productId, btn) {
   if (!confirm("Are you sure you want to remove this item?")) return;
+  if (btn) { btn.disabled = true; btn.innerText = "..."; }
   try {
     const res = await fetch(`/api/admin/products/${productId}`, { method: "DELETE" });
     if (res.ok) {
-      await Promise.all([fetchProducts(), fetchCategories(), fetchStats()]);
+      adminProducts = adminProducts.filter(p => p.id !== productId);
+      renderInventoryTable();
+      fetchCategories();
+      fetchStats();
+    } else {
+      if (btn) { btn.disabled = false; btn.innerText = "🗑️"; }
+      alert("Failed to delete product");
     }
   } catch (err) {
+    if (btn) { btn.disabled = false; btn.innerText = "🗑️"; }
     alert("Failed to delete product");
   }
 }
@@ -1630,12 +1672,15 @@ function renderCategoryDropdowns() {
   const editSelect = document.getElementById("edit-prod-cat");
 
   if (filterSelect) {
-    const prev = filterSelect.value || "All";
-    const opts = [`<option value="All">All Categories</option>`]
+    const rawPrev = filterSelect.value || "ALL";
+    const prev = rawPrev === "All" ? "ALL" : rawPrev;
+    const opts = [`<option value="ALL">All Categories</option>`]
       .concat(adminCategories.map(c => `<option value="${escAdminHtml(c.name)}">${escAdminHtml(c.icon || "🛍️")} ${escAdminHtml(c.name)}${c.is_active === 0 ? " (Hidden)" : ""}</option>`));
     filterSelect.innerHTML = opts.join("");
-    if (prev === "All" || adminCategories.some(c => c.name === prev)) {
+    if (prev === "ALL" || adminCategories.some(c => c.name === prev)) {
       filterSelect.value = prev;
+    } else {
+      filterSelect.value = "ALL";
     }
   }
 
