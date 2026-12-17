@@ -1,7 +1,17 @@
 from database import (
     init_db, get_db, add_society, insert_setting_if_missing,
-    set_delivery_tiers, add_banner, add_product
+    set_delivery_tiers, add_banner, add_product, add_category
 )
+
+DEFAULT_CATEGORIES = [
+    ("Haldiram's Namkeen", "🥨", 1),
+    ("Cold Drinks & Juices", "🥤", 2),
+    ("Dairy & Bread", "🥛", 3),
+    ("Biscuits, Chips & Noodles", "🍪", 4),
+    ("Daily Staples, Oil & Tea", "🌾", 5),
+    ("Cleaning & Personal Care", "🧼", 6),
+    ("Pooja Needs & Spices", "🪔", 7),
+]
 
 # Fortunate Prime, Fortune Residency, and Others option
 INITIAL_SOCIETIES = [
@@ -2777,15 +2787,32 @@ def seed():
     banners_count = cursor.fetchone()['count']
     cursor.execute("SELECT COUNT(*) as count FROM products")
     prods_count = cursor.fetchone()['count']
+    cursor.execute("SELECT COUNT(*) as count FROM categories")
+    cats_count = cursor.fetchone()['count']
     conn.close()
     if tiers_count == 0:
         set_delivery_tiers(DEFAULT_DELIVERY_TIERS)
     if banners_count == 0:
         for b in DEFAULT_BANNERS:
             add_banner(b)
+    if cats_count == 0:
+        for cname, cicon, corder in DEFAULT_CATEGORIES:
+            add_category(cname, cicon, corder, 1)
     if prods_count == 0:
         for p in INITIAL_PRODUCTS:
             add_product(p)
+    else:
+        # Ensure all categories present in existing products are registered in categories table
+        conn2 = get_db()
+        cur2 = conn2.cursor()
+        cur2.execute("SELECT DISTINCT category FROM products WHERE TRIM(category) != ''")
+        for row in cur2.fetchall():
+            cur2.execute("""
+                INSERT OR IGNORE INTO categories (name, icon, sort_order, is_active)
+                VALUES (?, '🛍️', COALESCE((SELECT MAX(sort_order) + 1 FROM categories), 1), 1)
+            """, (row["category"],))
+        conn2.commit()
+        conn2.close()
 
 if __name__ == "__main__":
     seed()

@@ -302,10 +302,10 @@ function renderCategories() {
   `;
 
   state.categories.forEach(cat => {
-    const icon = CATEGORY_ICON_MAP[cat.category] || "🛍️";
+    const icon = cat.icon || CATEGORY_ICON_MAP[cat.category] || "🛍️";
     html += `
       <button class="cat-pill ${state.activeCategory === cat.category ? 'active' : ''}" data-category="${escHtml(cat.category)}" onclick="selectCategory(this.dataset.category)">
-        ${icon} ${escHtml(cat.category)}
+        ${escHtml(icon)} ${escHtml(cat.category)}
       </button>
     `;
   });
@@ -326,7 +326,7 @@ function getCategoryCardsData() {
     const firstProd = state.products.find(p => p.category === cat.category && p.image_url);
     cards.push({
       category: cat.category,
-      icon: CATEGORY_ICON_MAP[cat.category] || "🛍️",
+      icon: cat.icon || CATEGORY_ICON_MAP[cat.category] || "🛍️",
       count: cat.count,
       thumb: firstProd ? firstProd.image_url : ""
     });
@@ -462,6 +462,15 @@ function renderProducts() {
             <a href="https://wa.me/${cleanWa}" target="_blank" class="btn-hero-wa">💬 WhatsApp ${rawPhone}</a>
             <a href="tel:${rawPhone.replace(/\s+/g, '')}" class="btn-primary-action" style="width: auto; padding: 10px 18px; font-size: 12.5px; text-decoration: none;">📞 Call Store</a>
           </div>
+        </div>
+      `;
+    } else if (state.activeCategory !== "All" && !state.searchQuery) {
+      container.innerHTML = `
+        <div style="grid-column: 1/-1; text-align: center; padding: 48px 16px; background: white; border-radius: 16px; border: 1px solid #e2e8f0;">
+          <div style="font-size: 40px; margin-bottom: 10px;">📂</div>
+          <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 6px; color: var(--primary-navy);">No products in ${escHtml(state.activeCategory)} yet</h3>
+          <p style="font-size: 13px; color: #64748b;">Products added to this category will appear here right away.</p>
+          <button class="btn-add-item" style="margin-top: 14px;" onclick="resetSearch()">View All Products</button>
         </div>
       `;
     } else {

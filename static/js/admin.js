@@ -1,7 +1,12 @@
 // Guruji Superstore - Merchant Admin Portal Logic
 let adminOrders = [];
 let adminProducts = [];
+let adminCategories = [];
 let adminSocieties = [];
+
+function escAdminHtml(str) {
+  return String(str ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
 let adminBanners = [];
 let adminCoupons = [];
 let adminDeliveryTiers = [];
@@ -85,15 +90,19 @@ function adminLogout() {
 }
 
 // Navigation Tabs
+function switchAdminTab(target) {
+  const tabs = document.querySelectorAll(".admin-nav-tab");
+  tabs.forEach(t => t.classList.toggle("active", t.dataset.target === target));
+  document.querySelectorAll(".admin-view-panel").forEach(p => p.style.display = "none");
+  const panel = document.getElementById(target);
+  if (panel) panel.style.display = "block";
+}
+
 function setupTabs() {
   const tabs = document.querySelectorAll(".admin-nav-tab");
   tabs.forEach(tab => {
     tab.addEventListener("click", () => {
-      tabs.forEach(t => t.classList.remove("active"));
-      tab.classList.add("active");
-      const target = tab.dataset.target;
-      document.querySelectorAll(".admin-view-panel").forEach(p => p.style.display = "none");
-      document.getElementById(target).style.display = "block";
+      switchAdminTab(tab.dataset.target);
     });
   });
 }
@@ -104,6 +113,7 @@ async function loadAdminData() {
     fetchStats(),
     fetchOrders(),
     fetchProducts(),
+    fetchCategories(),
     fetchSocieties(),
     fetchBanners(),
     fetchCoupons(),
@@ -666,8 +676,7 @@ async function submitEditProduct(e) {
     });
     if (res.ok) {
       document.getElementById("edit-product-modal").classList.remove("open");
-      await fetchProducts();
-      await fetchStats();
+      await Promise.all([fetchProducts(), fetchCategories(), fetchStats()]);
       alert("Product updated successfully!");
     } else {
       alert("Failed to update product.");
@@ -681,8 +690,7 @@ async function toggleStock(productId) {
   try {
     const res = await fetch(`/api/admin/products/${productId}/toggle-stock`, { method: "POST" });
     if (res.ok) {
-      await fetchProducts();
-      await fetchStats();
+      await Promise.all([fetchProducts(), fetchCategories(), fetchStats()]);
     }
   } catch (err) {
     alert("Failed to toggle stock status");
@@ -694,8 +702,7 @@ async function deleteProduct(productId) {
   try {
     const res = await fetch(`/api/admin/products/${productId}`, { method: "DELETE" });
     if (res.ok) {
-      await fetchProducts();
-      await fetchStats();
+      await Promise.all([fetchProducts(), fetchCategories(), fetchStats()]);
     }
   } catch (err) {
     alert("Failed to delete product");
@@ -743,8 +750,7 @@ async function saveNewProduct(scanNextAfter) {
     if (res.ok) {
       document.getElementById("new-product-modal").classList.remove("open");
       document.getElementById("new-product-form").reset();
-      await fetchProducts();
-      await fetchStats();
+      await Promise.all([fetchProducts(), fetchCategories(), fetchStats()]);
       if (scanNextAfter) {
         openBarcodeScanner();
       } else {
@@ -1454,8 +1460,7 @@ async function loadPresetBucket(bucketKey) {
     const data = await res.json();
     if (res.ok) {
       alert(data.message);
-      await fetchProducts();
-      await fetchStats();
+      await Promise.all([fetchProducts(), fetchCategories(), fetchStats()]);
     }
   } catch (err) {
     alert("Error: " + err.message);
@@ -1602,12 +1607,233 @@ function playOrderChime(order) {
   } catch (e) {}
 }
 
+// ======================================================
+// Category Management (Add, Customize, Reorder, Hide, Delete)
+// ======================================================
+async function fetchCategories() {
+  try {
+    const res = await fetch("/api/admin/categories");
+    if (!res.ok) return;
+    adminCategories = await res.json();
+    renderCategoryDropdowns();
+    renderCategoriesAdmin();
+  } catch (err) {
+    console.error("Failed to fetch categories", err);
+  }
+}
+
+function renderCategoryDropdowns() {
+  const filterSelect = document.getElementById("inventory-cat-filter");
+  const newSelect = document.getElementById("new-prod-cat");
+  const editSelect = document.getElementById("edit-prod-cat");
+
+  if (filterSelect) {
+    const prev = filterSelect.value || "All";
+    const opts = [`<option value="All">All Categories</option>`]
+      .concat(adminCategories.map(c => `<option value="${escAdminHtml(c.name)}">${escAdminHtml(c.icon || "🛍️")} ${escAdminHtml(c.name)}${c.is_active === 0 ? " (Hidden)" : ""}</option>`));
+    filterSelect.innerHTML = opts.join("");
+    if (prev === "All" || adminCategories.some(c => c.name === prev)) {
+      filterSelect.value = prev;
+    }
+  }
+
+  [newSelect, editSelect].forEach(sel => {
+    if (!sel) return;
+    const prev = sel.value;
+    const opts = adminCategories.map(c =>
+      `<option value="${escAdminHtml(c.name)}">${escAdminHtml(c.icon || "🛍️")} ${escAdminHtml(c.name)}${c.is_active === 0 ? " (Hidden)" : ""}</option>`
+    );
+    if (prev && !adminCategories.some(c => c.name === prev)) {
+      opts.push(`<option value="${escAdminHtml(prev)}">${escAdminHtml(prev)}</option>`);
+    }
+    sel.innerHTML = opts.join("");
+    if (prev) sel.value = prev;
+  });
+}
+
+function pickCategoryEmoji(emoji) {
+  const input = document.getElementById("new-cat-icon");
+  if (input) input.value = emoji;
+}
+
+function renderCategoriesAdmin() {
+  const container = document.getElementById("admin-categories-list");
+  if (!container) return;
+
+  if (!adminCategories.length) {
+    container.innerHTML = `<div style="padding: 18px; background: #f8fafc; border-radius: 10px; color: #64748b; text-align: center;">No categories created yet. Add your first category on the left!</div>`;
+    return;
+  }
+
+  container.innerHTML = adminCategories.map(cat => {
+    const isVisible = cat.is_active !== 0;
+    return `
+      <div class="admin-category-row" data-cat-row-id="${cat.id}" style="border: 1.5px solid ${isVisible ? '#e2e8f0' : '#fecaca'}; background: ${isVisible ? '#ffffff' : '#fef2f2'}; border-radius: 12px; padding: 12px; margin-bottom: 10px;">
+        <div style="display: grid; grid-template-columns: 62px 1fr 82px; gap: 8px; align-items: end; margin-bottom: 8px;">
+          <div>
+            <label style="display: block; font-size: 11px; color: #64748b; margin-bottom: 3px;">Icon</label>
+            <input type="text" class="form-control cat-edit-icon" value="${escAdminHtml(cat.icon || '🛍️')}" maxlength="8" style="text-align: center; font-size: 18px; padding: 6px;">
+          </div>
+          <div>
+            <label style="display: block; font-size: 11px; color: #64748b; margin-bottom: 3px;">Category Name</label>
+            <input type="text" class="form-control cat-edit-name" value="${escAdminHtml(cat.name)}" style="font-weight: 700; padding: 8px 10px;">
+          </div>
+          <div>
+            <label style="display: block; font-size: 11px; color: #64748b; margin-bottom: 3px;">Order</label>
+            <input type="number" class="form-control cat-edit-order" value="${cat.sort_order ?? 100}" style="padding: 8px 10px;">
+          </div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px;">
+            <span style="background: #eef4fc; color: #08254c; padding: 3px 8px; border-radius: 12px; font-weight: 700;">
+              ${cat.active_count || 0} active / ${cat.total_count || 0} packs
+            </span>
+            <span style="background: ${isVisible ? '#ecfdf5' : '#fee2e2'}; color: ${isVisible ? '#166534' : '#991b1b'}; padding: 3px 8px; border-radius: 12px; font-weight: 700;">
+              ${isVisible ? '👁️ Visible on Store' : '🙈 Hidden from Store'}
+            </span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="btn-sm" style="background: #08254c; color: white; border-color: #08254c;" onclick="saveCategoryRow(${cat.id}, this)">💾 Save</button>
+            <button type="button" class="btn-sm" onclick="toggleCategoryVisibility(${cat.id})">${isVisible ? '🙈 Hide' : '👁️ Show'}</button>
+            <button type="button" class="btn-sm" style="color: #dc2626; border-color: #fecaca;" onclick="deleteCategoryAdmin(${cat.id})">🗑️ Delete</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function submitNewCategory(e) {
+  e.preventDefault();
+  const name = document.getElementById("new-cat-name").value.trim();
+  const icon = (document.getElementById("new-cat-icon").value.trim() || "🛍️");
+  const sortOrder = parseInt(document.getElementById("new-cat-order").value || "100", 10);
+  if (!name) return;
+
+  try {
+    const res = await fetch("/api/admin/categories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, icon, sort_order: isNaN(sortOrder) ? 100 : sortOrder, is_active: 1 })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert("Error: " + (data.detail || "Could not create category"));
+      return;
+    }
+    document.getElementById("new-cat-name").value = "";
+    document.getElementById("new-cat-order").value = "100";
+    await fetchCategories();
+    alert(`Category "${name}" added! You can now add items to it from Inventory.`);
+  } catch (err) {
+    alert("Failed to create category: " + err.message);
+  }
+}
+
+async function saveCategoryRow(catId, btn) {
+  const row = document.querySelector(`[data-cat-row-id="${catId}"]`);
+  if (!row) return;
+  const icon = row.querySelector(".cat-edit-icon").value.trim() || "🛍️";
+  const name = row.querySelector(".cat-edit-name").value.trim();
+  const sortOrder = parseInt(row.querySelector(".cat-edit-order").value || "100", 10);
+  const existing = adminCategories.find(c => c.id === catId);
+  if (!name) {
+    alert("Category name cannot be empty.");
+    return;
+  }
+
+  const origText = btn ? btn.innerText : "";
+  if (btn) { btn.disabled = true; btn.innerText = "Saving..."; }
+  try {
+    const res = await fetch(`/api/admin/categories/${catId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        icon,
+        sort_order: isNaN(sortOrder) ? 100 : sortOrder,
+        is_active: existing ? existing.is_active : 1
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert("Error: " + (data.detail || "Failed to update category"));
+      if (btn) { btn.disabled = false; btn.innerText = origText; }
+      return;
+    }
+    await Promise.all([fetchCategories(), fetchProducts()]);
+  } catch (err) {
+    alert("Error saving category: " + err.message);
+    if (btn) { btn.disabled = false; btn.innerText = origText; }
+  }
+}
+
+async function toggleCategoryVisibility(catId) {
+  const cat = adminCategories.find(c => c.id === catId);
+  if (!cat) return;
+  const nextActive = cat.is_active === 0 ? 1 : 0;
+  try {
+    const res = await fetch(`/api/admin/categories/${catId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: cat.name,
+        icon: cat.icon || "🛍️",
+        sort_order: cat.sort_order ?? 100,
+        is_active: nextActive
+      })
+    });
+    if (res.ok) {
+      await fetchCategories();
+    } else {
+      const data = await res.json();
+      alert("Error: " + (data.detail || "Failed to toggle visibility"));
+    }
+  } catch (err) {
+    alert("Error toggling category visibility: " + err.message);
+  }
+}
+
+async function deleteCategoryAdmin(catId) {
+  const cat = adminCategories.find(c => c.id === catId);
+  if (!cat) return;
+
+  let reassignTo = "General Items";
+  if ((cat.total_count || 0) > 0) {
+    const fallbackCat = adminCategories.find(c => c.id !== catId && c.is_active !== 0) || adminCategories.find(c => c.id !== catId);
+    const defaultTarget = fallbackCat ? fallbackCat.name : "General Items";
+    const typed = prompt(
+      `"${cat.name}" currently has ${cat.total_count} product(s).\nEnter the category name to move those products to before deleting:`,
+      defaultTarget
+    );
+    if (typed === null) return;
+    reassignTo = typed.trim() || defaultTarget;
+  } else {
+    if (!confirm(`Delete empty category "${cat.name}"?`)) return;
+  }
+
+  try {
+    const res = await fetch(`/api/admin/categories/${catId}?reassign_to=${encodeURIComponent(reassignTo)}`, {
+      method: "DELETE"
+    });
+    const data = await res.json();
+    if (res.ok) {
+      await Promise.all([fetchCategories(), fetchProducts()]);
+    } else {
+      alert("Error: " + (data.detail || "Failed to delete category"));
+    }
+  } catch (err) {
+    alert("Error deleting category: " + err.message);
+  }
+}
+
 // Event Listeners setup
 function setupEventListeners() {
   document.getElementById("pin-form")?.addEventListener("submit", verifyPin);
   document.getElementById("new-product-form")?.addEventListener("submit", submitNewProduct);
   document.getElementById("edit-product-form")?.addEventListener("submit", submitEditProduct);
   document.getElementById("manual-barcode-form")?.addEventListener("submit", lookupManualBarcode);
+  document.getElementById("add-category-form")?.addEventListener("submit", submitNewCategory);
   document.getElementById("new-coupon-form")?.addEventListener("submit", submitNewCoupon);
   document.getElementById("tier-pricing-form")?.addEventListener("submit", saveCustomTiers);
   document.getElementById("bulk-text-form")?.addEventListener("submit", submitBulkText);

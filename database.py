@@ -137,6 +137,18 @@ def init_db():
     );
     """)
 
+    # 9. Custom Store Categories Table
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT UNIQUE NOT NULL,
+        icon TEXT DEFAULT '🛍️',
+        sort_order INTEGER DEFAULT 0,
+        is_active INTEGER DEFAULT 1,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    """)
+
     # Column migrations for existing databases
     cursor.execute("PRAGMA table_info(orders)")
     existing_cols = [r["name"] for r in cursor.fetchall()]
@@ -200,12 +212,17 @@ def get_product_by_barcode(barcode: str):
 def add_product(data: Dict[str, Any]):
     conn = get_db()
     cursor = conn.cursor()
+    cat_name = (data.get('category') or 'Daily Staples, Oil & Tea').strip()
+    cursor.execute("""
+        INSERT OR IGNORE INTO categories (name, icon, sort_order, is_active)
+        VALUES (?, '🛍️', COALESCE((SELECT MAX(sort_order) + 1 FROM categories), 1), 1)
+    """, (cat_name,))
     cursor.execute("""
         INSERT INTO products (name, category, unit, price, mrp, image_url, is_available, stock_quantity, featured, barcode)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         data['name'],
-        data.get('category', 'Daily Staples & Atta'),
+        cat_name,
         data.get('unit', '1 unit'),
         float(data['price']),
         float(data.get('mrp', data['price'])),
@@ -711,6 +728,111 @@ def delete_banner(banner_id: int):
     conn.commit()
     conn.close()
     return deleted
+
+# Custom Categories Management
+def get_categories(active_only: bool = True):
+    conn = get_db()
+    cursor = conn.cursor()
+    where_clause = "WHERE c.is_active = 1" if active_only else ""
+    cursor.execute(f"""
+        SELECT c.id, c.name, c.icon, c.sort_order, c.is_active,
+               COALESCE(SUM(CASE WHEN p.is_available = 1 AND p.stock_quantity > 0 THEN 1 ELSE 0 END), 0) AS count,
+               COUNT(p.id) AS total_count
+        FROM categories c
+        LEFT JOIN products p ON p.category = c.name
+        {where_clause}
+        GROUP BY c.id
+        ORDER BY c.sort_order ASC, c.id ASC
+    """)
+    rows = cursor.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+def add_category(name: str, icon: str = "🛍️", sort_order: Optional[int] = None, is_active: int = 1):
+    clean_name = (name or "").strip()
+    if not clean_name:
+        return None, "Category name cannot be empty"
+    conn = get_db()
+    cursor = conn.cursor()
+    if sort_order is None:
+        cursor.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 AS nxt FROM categories")
+        sort_order = cursor.fetchone()["nxt"]
+    try:
+        cursor.execute("""
+            INSERT INTO categories (name, icon, sort_order, is_active, created_at)
+            VALUES (?, ?, ?, ?, ?)
+        """, (
+            clean_name,
+            (icon or "🛍️").strip() or "🛍️",
+            int(sort_order),
+            int(is_active if is_active is not None else 1),
+            now_ist().strftime("%Y-%m-%d %H:%M:%S")
+        ))
+        new_id = cursor.lastrowid
+        conn.commit()
+        conn.close()
+        return new_id, None
+    except sqlite3.IntegrityError:
+        conn.close()
+        return None, "A category with this name already exists"
+
+def update_category(cat_id: int, name: Optional[str] = None, icon: Optional[str] = None, sort_order: Optional[int] = None, is_active: Optional[int] = None):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM categories WHERE id = ?", (cat_id,))
+    existing = cursor.fetchone()
+    if not existing:
+        conn.close()
+        return False, "Category not found"
+
+    old_name = existing["name"]
+    new_name = name.strip() if (name is not None and name.strip()) else old_name
+    new_icon = (icon.strip() or "🛍️") if icon is not None else existing["icon"]
+    new_order = int(sort_order) if sort_order is not None else existing["sort_order"]
+    new_active = int(is_active) if is_active is not None else existing["is_active"]
+
+    try:
+        cursor.execute("""
+            UPDATE categories
+            SET name = ?, icon = ?, sort_order = ?, is_active = ?
+            WHERE id = ?
+        """, (new_name, new_icon, new_order, new_active, cat_id))
+        if new_name != old_name:
+            cursor.execute("UPDATE products SET category = ? WHERE category = ?", (new_name, old_name))
+        conn.commit()
+        conn.close()
+        return True, None
+    except sqlite3.IntegrityError:
+        conn.close()
+        return False, f"Category '{new_name}' already exists"
+
+def delete_category(cat_id: int, reassign_to: Optional[str] = None):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM categories WHERE id = ?", (cat_id,))
+    existing = cursor.fetchone()
+    if not existing:
+        conn.close()
+        return False, "Category not found"
+
+    cat_name = existing["name"]
+    cursor.execute("SELECT COUNT(*) as cnt FROM products WHERE category = ?", (cat_name,))
+    prod_cnt = cursor.fetchone()["cnt"]
+
+    if prod_cnt > 0:
+        target = (reassign_to or "").strip()
+        if not target or target == cat_name:
+            target = "Other Essentials"
+        cursor.execute("""
+            INSERT OR IGNORE INTO categories (name, icon, sort_order, is_active)
+            VALUES (?, '🛍️', COALESCE((SELECT MAX(sort_order) + 1 FROM categories), 1), 1)
+        """, (target,))
+        cursor.execute("UPDATE products SET category = ? WHERE category = ?", (target, cat_name))
+
+    cursor.execute("DELETE FROM categories WHERE id = ?", (cat_id,))
+    conn.commit()
+    conn.close()
+    return True, None
 
 # Settings
 def get_settings():

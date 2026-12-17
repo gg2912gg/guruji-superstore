@@ -161,6 +161,18 @@ class BannerCreateModel(BaseModel):
     sort_order: Optional[int] = 0
     is_active: Optional[int] = 1
 
+class CategoryCreateModel(BaseModel):
+    name: str
+    icon: Optional[str] = "🛍️"
+    sort_order: Optional[int] = None
+    is_active: Optional[int] = 1
+
+class CategoryUpdateModel(BaseModel):
+    name: Optional[str] = None
+    icon: Optional[str] = None
+    sort_order: Optional[int] = None
+    is_active: Optional[int] = None
+
 # HTML Page Routes
 @app.get("/", response_class=HTMLResponse)
 async def serve_storefront():
@@ -227,18 +239,17 @@ async def get_public_banners():
 
 @app.get("/api/categories")
 async def get_categories():
-    conn = db.get_db()
-    cursor = conn.cursor()
-    cursor.execute("""
-        SELECT category, COUNT(*) as count 
-        FROM products 
-        WHERE is_available = 1 AND stock_quantity > 0
-        GROUP BY category 
-        ORDER BY count DESC
-    """)
-    rows = cursor.fetchall()
-    conn.close()
-    return [{"category": r["category"], "count": r["count"]} for r in rows]
+    rows = db.get_categories(active_only=True)
+    return [
+        {
+            "id": r["id"],
+            "category": r["name"],
+            "icon": r["icon"] or "🛍️",
+            "sort_order": r["sort_order"],
+            "count": r["count"]
+        }
+        for r in rows
+    ]
 
 @app.get("/api/products")
 async def list_products(
@@ -734,6 +745,31 @@ async def delete_admin_banner(banner_id: int):
     ok = db.delete_banner(banner_id)
     if not ok:
         raise HTTPException(status_code=404, detail="Banner not found")
+    return {"success": True}
+
+@app.get("/api/admin/categories")
+async def admin_get_categories():
+    return db.get_categories(active_only=False)
+
+@app.post("/api/admin/categories")
+async def create_admin_category(payload: CategoryCreateModel):
+    new_id, err = db.add_category(payload.name, payload.icon or "🛍️", payload.sort_order, payload.is_active if payload.is_active is not None else 1)
+    if err:
+        raise HTTPException(status_code=400, detail=err)
+    return {"success": True, "id": new_id}
+
+@app.put("/api/admin/categories/{cat_id}")
+async def update_admin_category(cat_id: int, payload: CategoryUpdateModel):
+    ok, err = db.update_category(cat_id, payload.name, payload.icon, payload.sort_order, payload.is_active)
+    if not ok:
+        raise HTTPException(status_code=400 if err != "Category not found" else 404, detail=err)
+    return {"success": True}
+
+@app.delete("/api/admin/categories/{cat_id}")
+async def delete_admin_category(cat_id: int, reassign_to: Optional[str] = Query(None)):
+    ok, err = db.delete_category(cat_id, reassign_to)
+    if not ok:
+        raise HTTPException(status_code=404, detail=err)
     return {"success": True}
 
 # WebSocket Endpoint
