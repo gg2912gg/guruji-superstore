@@ -2,3 +2,9 @@ __pycache__/
 *.pyc
 cloudflared.exe
 .DS_Store
+.env
+.env.*
+!.env.example
+node_modules/
+.neon
+node_modules/

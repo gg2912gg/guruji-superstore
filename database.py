@@ -4,30 +4,127 @@ import json
 from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any, Optional
 
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "store.db")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+try:
+    from dotenv import load_dotenv
+    load_dotenv(os.path.join(BASE_DIR, ".env.local"), override=False)
+    load_dotenv(os.path.join(BASE_DIR, ".env"), override=False)
+except ImportError:
+    pass
+
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+USE_POSTGRES = DATABASE_URL.startswith(("postgres://", "postgresql://"))
+
+if USE_POSTGRES:
+    import psycopg
+    from psycopg import errors as pg_errors
+    from psycopg.rows import dict_row
+    INTEGRITY_ERRORS = (sqlite3.IntegrityError, pg_errors.IntegrityError)
+else:
+    psycopg = None
+    INTEGRITY_ERRORS = (sqlite3.IntegrityError,)
+
+DB_PATH = os.path.join(BASE_DIR, "store.db")
 IST = timezone(timedelta(hours=5, minutes=30))
 
 def now_ist() -> datetime:
     return datetime.now(IST)
 
+class _PgCursor:
+    """Thin wrapper making psycopg cursors accept '?' placeholders cleanly."""
+    def __init__(self, cur):
+        self._cur = cur
+        self.lastrowid = None
+
+    @property
+    def rowcount(self):
+        return self._cur.rowcount
+
+    def execute(self, sql: str, params=None):
+        pg_sql = sql.replace("?", "%s")
+        if params is None:
+            self._cur.execute(pg_sql)
+        else:
+            self._cur.execute(pg_sql, params)
+        return self
+
+    def fetchone(self):
+        return self._cur.fetchone()
+
+    def fetchall(self):
+        return self._cur.fetchall()
+
+class _PgConn:
+    """Thin wrapper around a psycopg connection matching sqlite3 context semantics."""
+    def __init__(self, raw_conn):
+        self._conn = raw_conn
+
+    def cursor(self):
+        return _PgCursor(self._conn.cursor())
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
+
 def get_db():
+    if USE_POSTGRES:
+        conn = psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=15)
+        return _PgConn(conn)
     conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
     return conn
 
+def _ensure_category_sql(cursor, name: str):
+    if USE_POSTGRES:
+        cursor.execute("""
+            INSERT INTO categories (name, icon, sort_order, is_active)
+            VALUES (?, '🛍️', COALESCE((SELECT MAX(sort_order) + 1 FROM categories), 1), 1)
+            ON CONFLICT (name) DO NOTHING
+        """, (name,))
+    else:
+        cursor.execute("""
+            INSERT OR IGNORE INTO categories (name, icon, sort_order, is_active)
+            VALUES (?, '🛍️', COALESCE((SELECT MAX(sort_order) + 1 FROM categories), 1), 1)
+        """, (name,))
+
+def ensure_category_exists(name: str):
+    clean = (name or "").strip()
+    if not clean:
+        return
+    conn = get_db()
+    cursor = conn.cursor()
+    _ensure_category_sql(cursor, clean)
+    conn.commit()
+    conn.close()
+
+def _insert_returning_id(cursor, sql: str, params) -> int:
+    if USE_POSTGRES:
+        cursor.execute(sql.rstrip().rstrip(";") + " RETURNING id", params)
+        row = cursor.fetchone()
+        return int(row["id"]) if row else 0
+    cursor.execute(sql, params)
+    return int(cursor.lastrowid or 0)
+
 def init_db():
     conn = get_db()
     cursor = conn.cursor()
+    pk = "SERIAL PRIMARY KEY" if USE_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    num = "DOUBLE PRECISION" if USE_POSTGRES else "REAL"
 
     # 1. Products Table
-    cursor.execute("""
+    cursor.execute(f"""
     CREATE TABLE IF NOT EXISTS products (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id {pk},
         name TEXT NOT NULL,
         category TEXT NOT NULL,
         unit TEXT NOT NULL,
-        price REAL NOT NULL,
-        mrp REAL NOT NULL,
+        price {num} NOT NULL,
+        mrp {num} NOT NULL,
         image_url TEXT,
         is_available INTEGER DEFAULT 1,
         stock_quantity INTEGER DEFAULT 50,
@@ -38,9 +135,9 @@ def init_db():
     """)
 
     # 2. Societies Table (Fortune Residency only initially, merchant can add more)
-    cursor.execute("""
+    cursor.execute(f"""
     CREATE TABLE IF NOT EXISTS societies (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id {pk},
         name TEXT UNIQUE NOT NULL,
         is_active INTEGER DEFAULT 1,
         estimated_delivery_mins INTEGER DEFAULT 8
@@ -56,27 +153,27 @@ def init_db():
     """)
 
     # 4. Delivery Tiers Table
-    cursor.execute("""
+    cursor.execute(f"""
     CREATE TABLE IF NOT EXISTS delivery_tiers (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        min_cart REAL NOT NULL,
-        max_cart REAL NOT NULL,
-        fee REAL NOT NULL,
+        id {pk},
+        min_cart {num} NOT NULL,
+        max_cart {num} NOT NULL,
+        fee {num} NOT NULL,
         label TEXT
     );
     """)
 
     # 5. Coupons Table (with terms and conditions)
-    cursor.execute("""
+    cursor.execute(f"""
     CREATE TABLE IF NOT EXISTS coupons (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id {pk},
         code TEXT UNIQUE NOT NULL,
         title TEXT NOT NULL,
         description TEXT,
-        discount_type TEXT NOT NULL, -- 'FLAT' or 'PERCENT'
-        discount_val REAL NOT NULL,
-        min_order_amount REAL DEFAULT 0,
-        max_discount REAL DEFAULT 0,
+        discount_type TEXT NOT NULL,
+        discount_val {num} NOT NULL,
+        min_order_amount {num} DEFAULT 0,
+        max_discount {num} DEFAULT 0,
         terms TEXT,
         is_active INTEGER DEFAULT 1,
         expiry_date TEXT,
@@ -85,7 +182,7 @@ def init_db():
     """)
 
     # 6. Orders Table (with coupon and delivery fee tracking)
-    cursor.execute("""
+    cursor.execute(f"""
     CREATE TABLE IF NOT EXISTS orders (
         id TEXT PRIMARY KEY,
         customer_name TEXT NOT NULL,
@@ -93,11 +190,11 @@ def init_db():
         society_name TEXT NOT NULL,
         tower TEXT NOT NULL,
         flat_no TEXT NOT NULL,
-        subtotal REAL NOT NULL DEFAULT 0.0,
-        delivery_fee REAL DEFAULT 0.0,
+        subtotal {num} NOT NULL DEFAULT 0.0,
+        delivery_fee {num} DEFAULT 0.0,
         coupon_code TEXT DEFAULT '',
-        discount_amount REAL DEFAULT 0.0,
-        total_amount REAL NOT NULL,
+        discount_amount {num} DEFAULT 0.0,
+        total_amount {num} NOT NULL,
         payment_method TEXT DEFAULT 'COD',
         payment_status TEXT DEFAULT 'PENDING',
         order_status TEXT DEFAULT 'RECEIVED',
@@ -108,24 +205,24 @@ def init_db():
     """)
 
     # 7. Order Items Table
-    cursor.execute("""
+    cursor.execute(f"""
     CREATE TABLE IF NOT EXISTS order_items (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id {pk},
         order_id TEXT NOT NULL,
         product_id INTEGER NOT NULL,
         product_name TEXT NOT NULL,
         unit TEXT NOT NULL,
-        price REAL NOT NULL,
+        price {num} NOT NULL,
         quantity INTEGER NOT NULL,
-        total REAL NOT NULL,
+        total {num} NOT NULL,
         FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE
     );
     """)
 
     # 8. Running Promotional Banners Table
-    cursor.execute("""
+    cursor.execute(f"""
     CREATE TABLE IF NOT EXISTS banners (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id {pk},
         title TEXT NOT NULL,
         subtitle TEXT DEFAULT '',
         image_url TEXT NOT NULL,
@@ -138,9 +235,9 @@ def init_db():
     """)
 
     # 9. Custom Store Categories Table
-    cursor.execute("""
+    cursor.execute(f"""
     CREATE TABLE IF NOT EXISTS categories (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id {pk},
         name TEXT UNIQUE NOT NULL,
         icon TEXT DEFAULT '🛍️',
         sort_order INTEGER DEFAULT 0,
@@ -150,19 +247,25 @@ def init_db():
     """)
 
     # Column migrations for existing databases
-    cursor.execute("PRAGMA table_info(orders)")
-    existing_cols = [r["name"] for r in cursor.fetchall()]
-    if "subtotal" not in existing_cols:
-        cursor.execute("ALTER TABLE orders ADD COLUMN subtotal REAL NOT NULL DEFAULT 0.0")
-    if "coupon_code" not in existing_cols:
-        cursor.execute("ALTER TABLE orders ADD COLUMN coupon_code TEXT DEFAULT ''")
-    if "discount_amount" not in existing_cols:
-        cursor.execute("ALTER TABLE orders ADD COLUMN discount_amount REAL DEFAULT 0.0")
+    if USE_POSTGRES:
+        cursor.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS subtotal DOUBLE PRECISION NOT NULL DEFAULT 0.0")
+        cursor.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_code TEXT DEFAULT ''")
+        cursor.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_amount DOUBLE PRECISION DEFAULT 0.0")
+        cursor.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS barcode TEXT DEFAULT ''")
+    else:
+        cursor.execute("PRAGMA table_info(orders)")
+        existing_cols = [r["name"] for r in cursor.fetchall()]
+        if "subtotal" not in existing_cols:
+            cursor.execute("ALTER TABLE orders ADD COLUMN subtotal REAL NOT NULL DEFAULT 0.0")
+        if "coupon_code" not in existing_cols:
+            cursor.execute("ALTER TABLE orders ADD COLUMN coupon_code TEXT DEFAULT ''")
+        if "discount_amount" not in existing_cols:
+            cursor.execute("ALTER TABLE orders ADD COLUMN discount_amount REAL DEFAULT 0.0")
 
-    cursor.execute("PRAGMA table_info(products)")
-    prod_cols = [r["name"] for r in cursor.fetchall()]
-    if "barcode" not in prod_cols:
-        cursor.execute("ALTER TABLE products ADD COLUMN barcode TEXT DEFAULT ''")
+        cursor.execute("PRAGMA table_info(products)")
+        prod_cols = [r["name"] for r in cursor.fetchall()]
+        if "barcode" not in prod_cols:
+            cursor.execute("ALTER TABLE products ADD COLUMN barcode TEXT DEFAULT ''")
 
     conn.commit()
     conn.close()
@@ -180,7 +283,7 @@ def get_all_products(category: Optional[str] = None, search: Optional[str] = Non
         query += " AND category = ?"
         params.append(category)
     if search:
-        query += " AND (name LIKE ? OR category LIKE ? OR barcode LIKE ?)"
+        query += " AND (LOWER(name) LIKE LOWER(?) OR LOWER(category) LIKE LOWER(?) OR LOWER(barcode) LIKE LOWER(?))"
         term = f"%{search}%"
         params.extend([term, term, term])
         
@@ -213,11 +316,8 @@ def add_product(data: Dict[str, Any]):
     conn = get_db()
     cursor = conn.cursor()
     cat_name = (data.get('category') or 'Daily Staples, Oil & Tea').strip()
-    cursor.execute("""
-        INSERT OR IGNORE INTO categories (name, icon, sort_order, is_active)
-        VALUES (?, '🛍️', COALESCE((SELECT MAX(sort_order) + 1 FROM categories), 1), 1)
-    """, (cat_name,))
-    cursor.execute("""
+    _ensure_category_sql(cursor, cat_name)
+    new_id = _insert_returning_id(cursor, """
         INSERT INTO products (name, category, unit, price, mrp, image_url, is_available, stock_quantity, featured, barcode)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
@@ -232,7 +332,6 @@ def add_product(data: Dict[str, Any]):
         int(data.get('featured', 0)),
         (data.get('barcode') or '').strip()
     ))
-    new_id = cursor.lastrowid
     conn.commit()
     conn.close()
     return new_id
@@ -377,7 +476,8 @@ def add_coupon(data: Dict[str, Any]):
         ))
         conn.commit()
         success = True
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
+        conn.rollback()
         success = False
     conn.close()
     return success
@@ -549,10 +649,11 @@ def create_order(customer_name: str, phone_number: str, society_name: str, tower
 
         # Decrement stock and mark out of stock if quantity reaches 0
         if item['product_id']:
-            cursor.execute("""
+            clamp_fn = "GREATEST" if USE_POSTGRES else "MAX"
+            cursor.execute(f"""
                 UPDATE products 
-                SET stock_quantity = MAX(0, stock_quantity - ?),
-                    is_available = CASE WHEN MAX(0, stock_quantity - ?) <= 0 THEN 0 ELSE is_available END
+                SET stock_quantity = {clamp_fn}(0, stock_quantity - ?),
+                    is_available = CASE WHEN {clamp_fn}(0, stock_quantity - ?) <= 0 THEN 0 ELSE is_available END
                 WHERE id = ?
             """, (item['quantity'], item['quantity'], item['product_id']))
 
@@ -664,7 +765,8 @@ def add_society(name: str, delivery_mins: int = 0):
         cursor.execute("INSERT INTO societies (name, estimated_delivery_mins) VALUES (?, ?)", (name.strip(), delivery_mins))
         conn.commit()
         success = True
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
+        conn.rollback()
         success = False
     conn.close()
     return success
@@ -693,7 +795,7 @@ def get_banners(active_only: bool = True):
 def add_banner(data: dict):
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("""
+    new_id = _insert_returning_id(cursor, """
         INSERT INTO banners (title, subtitle, image_url, badge_text, link_url, sort_order, is_active, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     """, (
@@ -706,7 +808,6 @@ def add_banner(data: dict):
         int(data.get("is_active", 1) if data.get("is_active") is not None else 1),
         now_ist().strftime("%Y-%m-%d %H:%M:%S")
     ))
-    new_id = cursor.lastrowid
     conn.commit()
     conn.close()
     return new_id
@@ -741,7 +842,7 @@ def get_categories(active_only: bool = True):
         FROM categories c
         LEFT JOIN products p ON p.category = c.name
         {where_clause}
-        GROUP BY c.id
+        GROUP BY c.id, c.name, c.icon, c.sort_order, c.is_active
         ORDER BY c.sort_order ASC, c.id ASC
     """)
     rows = cursor.fetchall()
@@ -758,7 +859,7 @@ def add_category(name: str, icon: str = "🛍️", sort_order: Optional[int] = N
         cursor.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 AS nxt FROM categories")
         sort_order = cursor.fetchone()["nxt"]
     try:
-        cursor.execute("""
+        new_id = _insert_returning_id(cursor, """
             INSERT INTO categories (name, icon, sort_order, is_active, created_at)
             VALUES (?, ?, ?, ?, ?)
         """, (
@@ -768,11 +869,11 @@ def add_category(name: str, icon: str = "🛍️", sort_order: Optional[int] = N
             int(is_active if is_active is not None else 1),
             now_ist().strftime("%Y-%m-%d %H:%M:%S")
         ))
-        new_id = cursor.lastrowid
         conn.commit()
         conn.close()
         return new_id, None
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
+        conn.rollback()
         conn.close()
         return None, "A category with this name already exists"
 
@@ -802,7 +903,8 @@ def update_category(cat_id: int, name: Optional[str] = None, icon: Optional[str]
         conn.commit()
         conn.close()
         return True, None
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
+        conn.rollback()
         conn.close()
         return False, f"Category '{new_name}' already exists"
 
@@ -823,10 +925,7 @@ def delete_category(cat_id: int, reassign_to: Optional[str] = None):
         target = (reassign_to or "").strip()
         if not target or target == cat_name:
             target = "Other Essentials"
-        cursor.execute("""
-            INSERT OR IGNORE INTO categories (name, icon, sort_order, is_active)
-            VALUES (?, '🛍️', COALESCE((SELECT MAX(sort_order) + 1 FROM categories), 1), 1)
-        """, (target,))
+        _ensure_category_sql(cursor, target)
         cursor.execute("UPDATE products SET category = ? WHERE category = ?", (target, cat_name))
 
     cursor.execute("DELETE FROM categories WHERE id = ?", (cat_id,))
@@ -858,7 +957,8 @@ def insert_setting_if_missing(key: str, value: str):
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT OR IGNORE INTO store_settings (key, value) VALUES (?, ?)
+        INSERT INTO store_settings (key, value) VALUES (?, ?)
+        ON CONFLICT(key) DO NOTHING
     """, (key, str(value)))
     conn.commit()
     conn.close()
@@ -880,7 +980,7 @@ def get_store_stats():
     cursor.execute("SELECT COUNT(*) as pending_orders FROM orders WHERE order_status IN ('RECEIVED', 'PACKING', 'OUT_FOR_DELIVERY')")
     pending = cursor.fetchone()['pending_orders']
     
-    cursor.execute("SELECT COUNT(*) as total_products, SUM(CASE WHEN is_available = 1 AND stock_quantity > 0 THEN 1 ELSE 0 END) as in_stock_products FROM products")
+    cursor.execute("SELECT COUNT(*) as total_products, COALESCE(SUM(CASE WHEN is_available = 1 AND stock_quantity > 0 THEN 1 ELSE 0 END), 0) as in_stock_products FROM products")
     prod_data = cursor.fetchone()
 
     cursor.execute("SELECT COUNT(*) as active_coupons FROM coupons WHERE is_active = 1")
@@ -893,5 +993,6 @@ def get_store_stats():
         "pending_orders": pending,
         "total_products": prod_data['total_products'] or 0,
         "in_stock_products": prod_data['in_stock_products'] or 0,
-        "active_coupons": coupons_count
+        "active_coupons": coupons_count,
+        "storage_backend": "neon-postgres" if USE_POSTGRES else "local-sqlite"
     }

@@ -1,6 +1,6 @@
 from database import (
     init_db, get_db, add_society, insert_setting_if_missing,
-    set_delivery_tiers, add_banner, add_product, add_category
+    set_delivery_tiers, add_banner, add_product, add_category, ensure_category_exists
 )
 
 DEFAULT_CATEGORIES = [
@@ -28,6 +28,36 @@ DEFAULT_DELIVERY_TIERS = [
 
 # Merchant starts clean and adds coupons manually in Admin
 DEFAULT_COUPONS = []
+
+DEFAULT_BANNERS = [
+    {
+        "title": "NO MINIMUM ORDER VALUE",
+        "subtitle": "Order even 1 single item! No minimum cart limit.",
+        "image_url": "/static/images/banners/banner-1.png",
+        "badge_text": "NO MIN ORDER",
+        "link_url": "#products-container",
+        "sort_order": 1,
+        "is_active": 1,
+    },
+    {
+        "title": "₹0 HANDLING CHARGE",
+        "subtitle": "No hidden charges, surge fees, or packing fees.",
+        "image_url": "/static/images/banners/banner-2.png",
+        "badge_text": "₹0 HANDLING",
+        "link_url": "#products-container",
+        "sort_order": 2,
+        "is_active": 1,
+    },
+    {
+        "title": "FORTUNATE PRIME & FORTUNE RESIDENCY",
+        "subtitle": "Instant Delivery directly to your flat or WhatsApp +91-9717812829",
+        "image_url": "/static/images/banners/banner-3.png",
+        "badge_text": "INSTANT DELIVERY",
+        "link_url": "https://wa.me/919717812829",
+        "sort_order": 3,
+        "is_active": 1,
+    },
+]
 
 # Merchant starts clean with fresh listings via Admin / Barcode Scanner
 INITIAL_PRODUCTS = [
@@ -2799,20 +2829,38 @@ def seed():
         for cname, cicon, corder in DEFAULT_CATEGORIES:
             add_category(cname, cicon, corder, 1)
     if prods_count == 0:
+        conn_seed = get_db()
+        cur_seed = conn_seed.cursor()
         for p in INITIAL_PRODUCTS:
-            add_product(p)
+            cat_name = (p.get("category") or "Daily Staples, Oil & Tea").strip()
+            cur_seed.execute("""
+                INSERT INTO products (name, category, unit, price, mrp, image_url, is_available, stock_quantity, featured, barcode)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                p["name"],
+                cat_name,
+                p.get("unit", "1 unit"),
+                float(p["price"]),
+                float(p.get("mrp", p["price"])),
+                p.get("image_url", ""),
+                int(p.get("is_available", 1)),
+                int(p.get("stock_quantity", 50)),
+                int(p.get("featured", 0)),
+                (p.get("barcode") or "").strip()
+            ))
+        conn_seed.commit()
+        conn_seed.close()
+        for cat_name in {p.get("category", "").strip() for p in INITIAL_PRODUCTS if p.get("category", "").strip()}:
+            ensure_category_exists(cat_name)
     else:
         # Ensure all categories present in existing products are registered in categories table
         conn2 = get_db()
         cur2 = conn2.cursor()
         cur2.execute("SELECT DISTINCT category FROM products WHERE TRIM(category) != ''")
-        for row in cur2.fetchall():
-            cur2.execute("""
-                INSERT OR IGNORE INTO categories (name, icon, sort_order, is_active)
-                VALUES (?, '🛍️', COALESCE((SELECT MAX(sort_order) + 1 FROM categories), 1), 1)
-            """, (row["category"],))
-        conn2.commit()
+        cat_rows = cur2.fetchall()
         conn2.close()
+        for row in cat_rows:
+            ensure_category_exists(row["category"])
 
 if __name__ == "__main__":
     seed()

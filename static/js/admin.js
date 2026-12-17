@@ -127,12 +127,13 @@ async function loadAdminData() {
 function updateConnectionBadge() {
   const wsPill = document.getElementById("ws-status-pill");
   if (!wsPill) return;
+  const dbTag = adminStats.storage_backend === "neon-postgres" ? " • Neon Cloud DB" : " • Temp Local DB";
   if (adminWebSocket && adminWebSocket.readyState === WebSocket.OPEN) {
-    wsPill.innerText = "🟢 Live Alerts ON";
-    wsPill.style.color = "#4ade80";
+    wsPill.innerText = "🟢 Live Alerts" + dbTag;
+    wsPill.style.color = adminStats.storage_backend === "neon-postgres" ? "#4ade80" : "#fbbf24";
   } else {
-    wsPill.innerText = "🟢 Connected • Auto-Sync";
-    wsPill.style.color = "#4ade80";
+    wsPill.innerText = "🟢 Sync" + dbTag;
+    wsPill.style.color = adminStats.storage_backend === "neon-postgres" ? "#4ade80" : "#fbbf24";
   }
 }
 
@@ -148,6 +149,7 @@ async function fetchStats() {
     document.getElementById("stat-total-products").innerText = `${adminStats.in_stock_products} / ${adminStats.total_products}`;
     const couponStat = document.getElementById("stat-active-coupons");
     if (couponStat) couponStat.innerText = adminStats.active_coupons || 0;
+    updateConnectionBadge();
   } catch (err) {
     console.error("Failed to fetch stats", err);
     const wsPill = document.getElementById("ws-status-pill");
