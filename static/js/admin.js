@@ -10,7 +10,7 @@ let adminSettings = {
   store_name: "Guruji Superstore",
   store_phone: "+91-9717812829",
   whatsapp_number: "919717812829",
-  delivery_area: "Fortune Prime, Fortune Residency & Nearby, Rajnagar Extension"
+  delivery_area: "Fortunate Prime, Fortune Residency & Nearby, Rajnagar Extension"
 };
 let currentStatusFilter = "ALL";
 let currentSocietyFilter = "ALL";
@@ -367,7 +367,7 @@ function printOrderSlip(orderId) {
   if (!o) return;
 
   const storeName = (adminSettings.store_name || "Guruji Superstore").toUpperCase();
-  const area = adminSettings.delivery_area || "Fortune Prime & Fortune Residency, Rajnagar Ext.";
+  const area = adminSettings.delivery_area || "Fortunate Prime & Fortune Residency, Rajnagar Ext.";
   const phone = adminSettings.store_phone || "+91-9717812829";
 
   const printWindow = window.open("", "_blank", "width=380,height=600");

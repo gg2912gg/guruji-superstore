@@ -1,4 +1,4 @@
-// Guruji Superstore - Customer Application (Fortune Prime, Fortune Residency & Nearby)
+// Guruji Superstore - Customer Application (Fortunate Prime, Fortune Residency & Nearby)
 const state = {
   products: [],
   categories: [],
@@ -12,7 +12,7 @@ const state = {
   appliedCoupon: null, // { code, discount, title, terms }
   activeCategory: "All",
   searchQuery: "",
-  selectedSociety: localStorage.getItem("gsm_society") || "Fortune Prime",
+  selectedSociety: (localStorage.getItem("gsm_society") === "Fortune Prime" ? "Fortunate Prime" : localStorage.getItem("gsm_society")) || "Fortunate Prime",
   cart: JSON.parse(localStorage.getItem("gsm_cart") || "{}")
 };
 
@@ -188,7 +188,7 @@ function stopBannerAutoSlide() {
   }
 }
 
-// Load Societies (Fortune Prime, Fortune Residency & Others)
+// Load Societies (Fortunate Prime, Fortune Residency & Others)
 async function loadSocieties() {
   try {
     const res = await fetch("/api/societies");

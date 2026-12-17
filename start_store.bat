@@ -2,7 +2,7 @@
 title Guruji Superstore - Local Server & Live Web
 cd /d "%~dp0"
 echo =========================================================
-echo       GURUJI SUPERSTORE - FORTUNE PRIME ^& RESIDENCY
+echo       GURUJI SUPERSTORE - FORTUNATE PRIME ^& RESIDENCY
 echo =========================================================
 echo Starting Store Server on Port 8000...
 start /b python run_server.py

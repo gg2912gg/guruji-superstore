@@ -3,9 +3,9 @@ from database import (
     set_delivery_tiers, add_banner
 )
 
-# Fortune Prime, Fortune Residency, and Others option
+# Fortunate Prime, Fortune Residency, and Others option
 INITIAL_SOCIETIES = [
-    ("Fortune Prime", 0),
+    ("Fortunate Prime", 0),
     ("Fortune Residency", 0),
     ("Others", 0),
 ]
@@ -42,7 +42,7 @@ DEFAULT_BANNERS = [
         "is_active": 1,
     },
     {
-        "title": "FORTUNE PRIME & FORTUNE RESIDENCY",
+        "title": "FORTUNATE PRIME & FORTUNE RESIDENCY",
         "subtitle": "Instant Delivery directly to your flat or WhatsApp +91-9717812829",
         "image_url": "/static/images/banners/banner-3.png",
         "badge_text": "INSTANT DELIVERY",
@@ -103,6 +103,24 @@ def seed():
     conn = get_db()
     cursor = conn.cursor()
     
+    # Fix legacy 'Fortune Prime' spelling -> 'Fortunate Prime' if already seeded
+    cursor.execute("SELECT id FROM societies WHERE name = 'Fortunate Prime'")
+    has_fortunate = cursor.fetchone()
+    if has_fortunate:
+        cursor.execute("DELETE FROM societies WHERE name = 'Fortune Prime'")
+    else:
+        cursor.execute("UPDATE societies SET name = 'Fortunate Prime' WHERE name = 'Fortune Prime'")
+
+    cursor.execute(
+        "UPDATE store_settings SET value = REPLACE(value, 'Fortune Prime', 'Fortunate Prime') "
+        "WHERE key = 'delivery_area' AND value LIKE '%Fortune Prime%'"
+    )
+    cursor.execute(
+        "UPDATE banners SET title = REPLACE(title, 'FORTUNE PRIME', 'FORTUNATE PRIME') "
+        "WHERE title LIKE '%FORTUNE PRIME%'"
+    )
+    conn.commit()
+
     # 1. Seed Societies only if table is empty (preserve admin customizations)
     cursor.execute("SELECT COUNT(*) as count FROM societies")
     soc_count = cursor.fetchone()['count']
@@ -120,7 +138,7 @@ def seed():
         "min_order_value": "0",
         "store_phone": "+91-9717812829",
         "whatsapp_number": "919717812829",
-        "delivery_area": "Fortune Prime, Fortune Residency & Nearby, Rajnagar Extension",
+        "delivery_area": "Fortunate Prime, Fortune Residency & Nearby, Rajnagar Extension",
         "delivery_eta": "Instant Delivery",
         "admin_pin": "2607"
     }
@@ -143,4 +161,4 @@ def seed():
 
 if __name__ == "__main__":
     seed()
-    print("Database seeding completed for Guruji Superstore (Fortune Prime, Fortune Residency & Others).")
+    print("Database seeding completed for Guruji Superstore (Fortunate Prime, Fortune Residency & Others).")

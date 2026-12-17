@@ -1,6 +1,6 @@
-# 🛒 Guruji Superstore — Fortune Prime & Fortune Residency
+# 🛒 Guruji Superstore — Fortunate Prime & Fortune Residency
 
-A hyper-local, society-first quick commerce storefront & app designed specifically for **Guruji Superstore** with **NO MINIMUM ORDER VALUE**, **₹0 Handling Charge (No Hidden Charges)**, and **Instant Delivery** across **Fortune Prime**, **Fortune Residency**, and nearby Rajnagar Extension, Ghaziabad.
+A hyper-local, society-first quick commerce storefront & app designed specifically for **Guruji Superstore** with **NO MINIMUM ORDER VALUE**, **₹0 Handling Charge (No Hidden Charges)**, and **Instant Delivery** across **Fortunate Prime**, **Fortune Residency**, and nearby Rajnagar Extension, Ghaziabad.
 
 ---
 
@@ -16,6 +16,6 @@ A hyper-local, society-first quick commerce storefront & app designed specifical
 ## ⚡ Key Highlights
 - **NO MINIMUM ORDER VALUE**: Order even a single item with zero minimum cart requirement.
 - **₹0 HANDLING CHARGE**: No hidden charges, surge fees, or packing fees.
-- **Instant Delivery**: Direct flat-to-doorstep delivery for **Fortune Prime**, **Fortune Residency**, and **Others** option.
+- **Instant Delivery**: Direct flat-to-doorstep delivery for **Fortunate Prime**, **Fortune Residency**, and **Others** option.
 - **Camera Barcode Scanner**: Scan shelf items directly from `/admin` to auto-fill product names, units, categories, and photos.
 - **Installable Mobile App (PWA)**: Automatic download/install prompt on open for Android, iOS, and Desktop.

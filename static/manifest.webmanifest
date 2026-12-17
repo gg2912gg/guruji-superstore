@@ -2,7 +2,7 @@
   "id": "/?source=pwa",
   "name": "Guruji Superstore",
   "short_name": "Guruji Store",
-  "description": "Instant Delivery with No Minimum Order Value & ₹0 Handling Charge for Fortune Prime, Fortune Residency & nearby.",
+  "description": "Instant Delivery with No Minimum Order Value & ₹0 Handling Charge for Fortunate Prime, Fortune Residency & nearby.",
   "start_url": "/?source=app",
   "scope": "/",
   "display": "standalone",
