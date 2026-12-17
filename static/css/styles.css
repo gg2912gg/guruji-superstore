@@ -108,44 +108,44 @@ body {
 .brand-wrapper {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   text-decoration: none;
   color: inherit;
   min-width: 0;
+  flex-shrink: 0;
 }
 
 .brand-logo-img {
-  height: 44px;
-  width: auto;
+  height: 46px;
+  width: 46px;
   object-fit: contain;
   flex-shrink: 0;
-  filter: drop-shadow(0 2px 4px rgba(8, 37, 76, 0.1));
+  filter: drop-shadow(0 2px 5px rgba(8, 37, 76, 0.14));
 }
 
 .brand-name-stack {
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
+  justify-content: center;
+  line-height: 1;
   min-width: 0;
 }
 
 .brand-title {
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 900;
   color: var(--primary-navy);
-  letter-spacing: -0.3px;
+  letter-spacing: -0.6px;
+  line-height: 0.96;
   white-space: nowrap;
 }
 
-.brand-title strong {
+.brand-subtitle {
+  font-size: 13px;
+  font-weight: 850;
   color: var(--accent-orange);
-}
-
-.brand-usp-mini {
-  font-size: 10px;
-  font-weight: 750;
-  color: var(--leaf-green);
-  letter-spacing: 0.2px;
+  letter-spacing: -0.15px;
+  line-height: 1.05;
   white-space: nowrap;
 }
 
@@ -153,14 +153,18 @@ body {
   .store-header {
     padding: 8px 12px 10px 12px;
   }
+  .brand-wrapper {
+    gap: 7px;
+  }
   .brand-logo-img {
-    height: 36px;
+    height: 40px;
+    width: 40px;
   }
   .brand-title {
-    font-size: 13.5px;
+    font-size: 17.5px;
   }
-  .brand-usp-mini {
-    font-size: 8.5px;
+  .brand-subtitle {
+    font-size: 11.5px;
   }
 }
 
@@ -482,6 +486,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .society-badge-pill {
@@ -982,17 +987,25 @@ body {
 }
 
 @media (max-width: 480px) {
+  .header-actions {
+    gap: 5px;
+  }
   .society-badge-pill {
-    padding: 5px 9px;
-    font-size: 11px;
-    max-width: 115px;
+    padding: 5px 8px;
+    font-size: 10.5px;
+    max-width: 98px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .header-app-btn {
+    padding: 5px 8px;
+    font-size: 10.5px;
+  }
   .header-cart-btn {
-    padding: 7px 11px;
-    font-size: 12px;
+    padding: 6px 10px;
+    font-size: 11.5px;
+    gap: 5px;
   }
 }
 
