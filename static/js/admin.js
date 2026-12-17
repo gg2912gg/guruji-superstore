@@ -496,19 +496,31 @@ function renderInventoryTable() {
   document.getElementById("inventory-count-badge").innerText = `${filtered.length} products listed`;
 
   if (filtered.length === 0) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="6" style="text-align: center; padding: 36px 16px; color: #64748b;">
-          <div style="font-size: 28px; margin-bottom: 6px;">📦</div>
-          <strong>No products match the active filter</strong>
-          <div style="margin-top: 8px;">
-            <button type="button" class="btn-micro" style="background: #eef4fc; color: #08254c; border: 1px solid #c2d6f0; cursor: pointer;" onclick="document.getElementById('inventory-search').value=''; document.getElementById('inventory-cat-filter').value='ALL'; renderInventoryTable();">
-              Show All Products
-            </button>
-          </div>
-        </td>
-      </tr>
-    `;
+    if (adminProducts.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="6" style="text-align: center; padding: 40px 16px; color: #64748b;">
+            <div style="font-size: 32px; margin-bottom: 8px;">🛒</div>
+            <strong style="color: #0f172a;">Inventory is currently blank</strong>
+            <p style="font-size: 12.5px; margin-top: 4px;">Create your custom categories first in <strong>📂 Categories</strong>, then click <strong>+ Add New Product</strong> to list items.</p>
+          </td>
+        </tr>
+      `;
+    } else {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="6" style="text-align: center; padding: 36px 16px; color: #64748b;">
+            <div style="font-size: 28px; margin-bottom: 6px;">📦</div>
+            <strong>No products match the active filter</strong>
+            <div style="margin-top: 8px;">
+              <button type="button" class="btn-micro" style="background: #eef4fc; color: #08254c; border: 1px solid #c2d6f0; cursor: pointer;" onclick="document.getElementById('inventory-search').value=''; document.getElementById('inventory-cat-filter').value='ALL'; renderInventoryTable();">
+                Show All Products
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }
     return;
   }
 
@@ -1815,6 +1827,9 @@ function renderCategoryDropdowns() {
     );
     if (prev && !adminCategories.some(c => c.name === prev)) {
       opts.push(`<option value="${escAdminHtml(prev)}">${escAdminHtml(prev)}</option>`);
+    }
+    if (opts.length === 0) {
+      opts.push(`<option value="" disabled selected>-- Add a Category in 📂 Categories tab first --</option>`);
     }
     sel.innerHTML = opts.join("");
     if (prev) sel.value = prev;

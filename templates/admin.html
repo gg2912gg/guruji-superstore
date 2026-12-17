@@ -307,13 +307,6 @@
           <input type="text" id="inventory-search" class="form-input" placeholder="Search product name..." style="padding: 8px 12px; font-size: 13px;">
           <select id="inventory-cat-filter" class="form-select" style="padding: 8px 12px; font-size: 13px; width: auto;">
             <option value="ALL">All Categories</option>
-            <option value="Haldiram's Namkeen">Haldiram's Namkeen</option>
-            <option value="Cold Drinks & Juices">Cold Drinks &amp; Juices</option>
-            <option value="Dairy & Bread">Dairy &amp; Bread</option>
-            <option value="Biscuits, Chips & Noodles">Biscuits, Chips &amp; Noodles</option>
-            <option value="Daily Staples, Oil & Tea">Daily Staples, Oil &amp; Tea</option>
-            <option value="Cleaning & Personal Care">Cleaning &amp; Personal Care</option>
-            <option value="Pooja Needs & Spices">Pooja Needs &amp; Spices</option>
           </select>
         </div>
 
@@ -723,15 +716,12 @@
         </div>
 
         <div class="form-group">
-          <label>Category <span class="req">*</span></label>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+            <label style="margin-bottom: 0;">Category <span class="req">*</span></label>
+            <button type="button" class="btn-micro" style="background: #eef4fc; color: #08254c; border: 1px solid #c2d6f0; cursor: pointer;" onclick="document.getElementById('new-product-modal').classList.remove('open'); switchAdminTab('panel-categories');">+ Add Category</button>
+          </div>
           <select id="new-prod-cat" class="form-select" required>
-            <option value="Haldiram's Namkeen">Haldiram's Namkeen</option>
-            <option value="Cold Drinks & Juices">Cold Drinks &amp; Juices</option>
-            <option value="Dairy & Bread">Dairy &amp; Bread</option>
-            <option value="Biscuits, Chips & Noodles">Biscuits, Chips &amp; Noodles</option>
-            <option value="Daily Staples, Oil & Tea">Daily Staples, Oil &amp; Tea</option>
-            <option value="Cleaning & Personal Care">Cleaning &amp; Personal Care</option>
-            <option value="Pooja Needs & Spices">Pooja Needs &amp; Spices</option>
+            <option value="" disabled selected>-- Add a Category in 📂 Categories tab --</option>
           </select>
         </div>
         <div class="form-row-2">
@@ -796,13 +786,7 @@
         <div class="form-group">
           <label>Category <span class="req">*</span></label>
           <select id="edit-prod-cat" class="form-select" required>
-            <option value="Haldiram's Namkeen">Haldiram's Namkeen</option>
-            <option value="Cold Drinks & Juices">Cold Drinks &amp; Juices</option>
-            <option value="Dairy & Bread">Dairy &amp; Bread</option>
-            <option value="Biscuits, Chips & Noodles">Biscuits, Chips &amp; Noodles</option>
-            <option value="Daily Staples, Oil & Tea">Daily Staples, Oil &amp; Tea</option>
-            <option value="Cleaning & Personal Care">Cleaning &amp; Personal Care</option>
-            <option value="Pooja Needs & Spices">Pooja Needs &amp; Spices</option>
+            <option value="" disabled selected>-- Add a Category in 📂 Categories tab --</option>
           </select>
         </div>
         <div class="form-row-2">
@@ -858,6 +842,6 @@
 
   <script src="/static/js/pwa.js?v=20261217_6"></script>
   <script src="/static/js/vendor/html5-qrcode.min.js?v=20261217_6"></script>
-  <script src="/static/js/admin.js?v=20261217_9"></script>
+  <script src="/static/js/admin.js?v=20261217_10"></script>
 </body>
 </html>
