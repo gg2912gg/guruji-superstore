@@ -41,6 +41,8 @@ LOCAL_STUDIO_IMAGE_RULES: List[Tuple[Tuple[str, ...], str]] = [
     (("english oven", "premium white"), "/static/images/products/english_oven_premium_white.jpg"),
     (("english oven", "burger bun"), "/static/images/products/english_oven_burger_bun.jpg"),
     (("english oven", "fruit bun"), "/static/images/products/english_oven_fruit_bun.jpg"),
+    (("english oven", "pizza base"), "/static/images/products/english_oven_pizza_base.jpg"),
+    (("english oven", "kulcha"), "/static/images/products/english_oven_kulcha.jpg"),
     (("english oven", "pav"), "/static/images/products/english_oven_pav.jpg"),
     (("britannia", "breakfast", "bread"), "/static/images/products/britannia_breakfast_bread.jpg"),
     (("harvest", "brown"), "/static/images/products/harvest_brown.jpg?v=20261218_1"),
@@ -48,8 +50,11 @@ LOCAL_STUDIO_IMAGE_RULES: List[Tuple[Tuple[str, ...], str]] = [
     (("harvest", "bread"), "/static/images/products/harvest_bread.jpg?v=20261218_1"),
     # Cold Drinks & Juices
     (("coca cola", "can"), "/static/images/products/coca_cola_can.jpg?v=20261217_6"),
+    (("diet coke",), "/static/images/products/diet_coke_can.jpg"),
     (("coca cola",), "/static/images/products/coca_cola.jpg?v=20261217_6"),
     (("coca-cola",), "/static/images/products/coca_cola.jpg?v=20261217_6"),
+    (("lahori",), "/static/images/products/lahori_zeera.jpg"),
+    (("kesar badam",), "/static/images/products/creambell_kesar_badam.jpg"),
     (("pepsi", "can"), "/static/images/products/pepsi_can.jpg?v=20261217_6"),
     (("pepsi",), "/static/images/products/pepsi.jpg?v=20261217_6"),
     (("sprite", "can"), "/static/images/products/sprite_can.jpg?v=20261217_6"),
@@ -182,55 +187,67 @@ def match_local_studio_image(product_name: str, unit: str = "") -> str:
     return ""
 
 
+def _clean_search_name(product_name: str) -> str:
+    s = re.sub(r"\([^)]*\)", " ", product_name or "")
+    s = re.sub(r"[-–]\s*\d+\s*pcs?\b", " ", s, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", s).strip()
+
+
 def _auto_fetch_online_packshot(product_name: str, unit: str = "") -> str:
     """Fallback online product packshot finder for newly added sheet items."""
-    cache_key = f"{product_name.strip().lower()}|{unit.strip().lower()}"
-    if cache_key in _online_image_cache:
+    clean_name = _clean_search_name(product_name)
+    cache_key = clean_name.lower()
+    if cache_key in _online_image_cache and _online_image_cache[cache_key]:
         return _online_image_cache[cache_key]
 
-    query = f"{product_name} {unit}".strip()
     headers = {
         "User-Agent": "GurujiSuperstore/1.0 (+https://gurujisuperstore.onrender.com)"
     }
 
-    # 1. OpenFoodFacts India product search (always clean front packshots, never hand-held)
-    try:
-        off_url = (
-            "https://in.openfoodfacts.org/cgi/search.pl?"
-            + urllib.parse.urlencode(
-                {
-                    "search_terms": query,
-                    "search_simple": 1,
-                    "action": "process",
-                    "json": 1,
-                    "page_size": 5,
-                }
-            )
-        )
-        r = requests.get(off_url, headers=headers, timeout=6)
-        if r.status_code == 200:
-            prods = r.json().get("products") or []
-            for p in prods:
-                img = (
-                    p.get("image_front_url")
-                    or p.get("image_front_small_url")
-                    or p.get("image_url")
+    # 1. OpenFoodFacts product search (always clean front packshots, never hand-held)
+    for host in ("world.openfoodfacts.org", "in.openfoodfacts.org"):
+        try:
+            off_url = (
+                f"https://{host}/cgi/search.pl?"
+                + urllib.parse.urlencode(
+                    {
+                        "search_terms": clean_name,
+                        "search_simple": 1,
+                        "action": "process",
+                        "json": 1,
+                        "page_size": 5,
+                    }
                 )
-                if img and img.startswith("http"):
-                    _online_image_cache[cache_key] = img
-                    return img
-    except Exception:
-        pass
+            )
+            r = requests.get(off_url, headers=headers, timeout=6)
+            if r.status_code == 200 and r.text.lstrip().startswith("{"):
+                prods = r.json().get("products") or []
+                for p in prods:
+                    img = (
+                        p.get("image_front_url")
+                        or p.get("image_front_small_url")
+                        or p.get("image_url")
+                    )
+                    if img and img.startswith("http"):
+                        _online_image_cache[cache_key] = img
+                        return img
+        except Exception:
+            pass
 
-    # 2. Clean Indian grocery CDN search fallback (BigBasket / Blinkit / Amazon / Flipkart / JioMart)
+    # 2. Clean Indian grocery CDN search fallback (BigBasket / Blinkit / Zepto / Amazon / Flipkart / JioMart)
     try:
-        q_str = f"{product_name} {unit} price bigbasket OR blinkit".strip()
-        bing_url = f"https://www.bing.com/images/search?q={urllib.parse.quote_plus(q_str)}"
-        r2 = requests.get(bing_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=6)
+        q_str = f"{clean_name} bigbasket OR blinkit".strip()
+        bing_url = f"https://www.bing.com/images/async?q={urllib.parse.quote_plus(q_str)}&mkt=en-IN&cc=IN"
+        r2 = requests.get(
+            bing_url,
+            headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en-IN,en;q=0.9"},
+            timeout=6,
+        )
         if r2.status_code == 200:
             trusted_cdns = (
                 "bbassets.com",
                 "cdn.grofers.com",
+                "zeptonow.com",
                 "jiomart.com",
                 "m.media-amazon.com",
                 "rukminim",
@@ -243,7 +260,6 @@ def _auto_fetch_online_packshot(product_name: str, unit: str = "") -> str:
     except Exception:
         pass
 
-    _online_image_cache[cache_key] = ""
     return ""
 
 
@@ -276,26 +292,32 @@ def _parse_int(val: Any, default: int = 50) -> int:
 def _parse_stock_and_availability(row_map: Dict[str, str]) -> Tuple[int, int]:
     """Determines (stock_quantity, is_available) from sheet stock/status columns."""
     stock_raw = None
-    for k in ("quantity in stock", "stock quantity", "stock qty", "stock", "qty", "quantity"):
-        if k in row_map:
-            stock_raw = row_map[k]
+    for k, val in row_map.items():
+        if "out of stock" in k or "in stock" in k:
+            continue
+        if any(tok in k for tok in ("quantity in stock", "stock", "qty", "quantity")):
+            stock_raw = val
             break
 
     stock_qty = _parse_int(stock_raw, 50) if stock_raw is not None and str(stock_raw).strip() != "" else 50
     is_available = 1 if stock_qty > 0 else 0
 
-    if "out of stock" in row_map:
-        v = str(row_map["out of stock"]).strip().lower()
-        if v in ("yes", "true", "1", "y", "oos", "out", "out of stock"):
-            is_available = 0
-            stock_qty = 0
-        elif v in ("no", "false", "0", "n", "in stock", "available") and stock_qty == 0:
-            stock_qty = 50
-            is_available = 1
+    for k, val in row_map.items():
+        if "out of stock" in k or k == "oos":
+            v = str(val or "").strip().lower()
+            if v in ("yes", "true", "1", "y", "oos", "out", "out of stock"):
+                is_available = 0
+                stock_qty = 0
+            elif v in ("no", "false", "0", "n", "in stock", "available") and stock_qty == 0:
+                stock_qty = 50
+                is_available = 1
+            break
 
-    for k in ("status", "in stock", "availability", "available"):
-        if k in row_map and str(row_map[k]).strip() != "":
-            v = str(row_map[k]).strip().lower()
+    for k, val in row_map.items():
+        if "out of stock" in k:
+            continue
+        if any(tok in k for tok in ("status", "in stock", "availability", "available")) and str(val or "").strip() != "":
+            v = str(val).strip().lower()
             if v in ("out of stock", "oos", "no", "false", "0", "unavailable", "inactive", "off"):
                 is_available = 0
                 stock_qty = 0

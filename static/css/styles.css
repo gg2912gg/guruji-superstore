@@ -1006,6 +1006,21 @@ body {
   border-color: var(--accent-orange);
 }
 
+.variant-pill.oos-pill {
+  text-decoration: line-through;
+  color: #b91c1c;
+  border-color: #fecaca;
+  background: #fef2f2;
+  opacity: 0.78;
+}
+
+.variant-pill.oos-pill.active {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+  opacity: 1;
+}
+
 /* Bottom Categories Grid & Floating Categories Pill */
 .bottom-categories-section {
   margin-top: 28px;

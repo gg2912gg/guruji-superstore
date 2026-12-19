@@ -522,9 +522,11 @@ function renderProducts() {
           ${vars.map(v => {
             const vc = state.cart[v.id] || state.cart[String(v.id)];
             const vQty = vc && vc.quantity > 0 ? vc.quantity : 0;
+            const vOos = v.is_available === 0 || v.stock_quantity <= 0;
             const activeCls = v.id === p.id ? "active" : "";
             const inCartCls = vQty > 0 ? "in-cart" : "";
-            return `<button type="button" class="variant-pill ${activeCls} ${inCartCls}" data-group="${escHtml(grp.key)}" data-pid="${v.id}" onclick="selectVariant(this.dataset.group, Number(this.dataset.pid))">${escHtml(v.unit)}${vQty > 0 ? ` (${vQty})` : ""}</button>`;
+            const oosCls = vOos ? "oos-pill" : "";
+            return `<button type="button" class="variant-pill ${activeCls} ${inCartCls} ${oosCls}" data-group="${escHtml(grp.key)}" data-pid="${v.id}" onclick="selectVariant(this.dataset.group, Number(this.dataset.pid))">${escHtml(v.unit)}${vOos ? " (Out)" : (vQty > 0 ? ` (${vQty})` : "")}</button>`;
           }).join("")}
          </div>`
       : `<span class="product-unit">${escHtml(p.unit)}</span>`;
