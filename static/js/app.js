@@ -426,6 +426,26 @@ async function loadProducts() {
   }
 }
 
+function getUnitSortScore(unitStr, price) {
+  const s = String(unitStr || "").toLowerCase().trim();
+  const weightMatch = s.match(/(\d+(?:\.\d+)?)\s*(kgs?|gms?|grams?|g|ml|ltrs?|litres?|l)\b/i);
+  if (weightMatch) {
+    const val = parseFloat(weightMatch[1]);
+    const u = weightMatch[2].toLowerCase();
+    const mult = (u.startsWith("kg") || u === "l" || u.startsWith("ltr") || u.startsWith("litre")) ? 1000 : 1;
+    return val * mult;
+  }
+  const packMatch = s.match(/pack\s*of\s*(\d+(?:\.\d+)?)/i) || s.match(/(\d+(?:\.\d+)?)\s*(?:pcs?|pieces?|packs?|units?|tabs?|bars?)/i);
+  if (packMatch) {
+    return parseFloat(packMatch[1]);
+  }
+  const numMatch = s.match(/(\d+(?:\.\d+)?)/);
+  if (numMatch) {
+    return parseFloat(numMatch[1]);
+  }
+  return Number(price) || 0;
+}
+
 function renderProducts() {
   const container = document.getElementById("products-grid");
   if (!container) return;
@@ -455,6 +475,13 @@ function renderProducts() {
     groupMap.get(gKey).variants.push(p);
   });
   const groups = Array.from(groupMap.values());
+  groups.forEach(grp => {
+    grp.variants.sort((a, b) => {
+      const diff = getUnitSortScore(a.unit, a.price) - getUnitSortScore(b.unit, b.price);
+      if (Math.abs(diff) > 1e-6) return diff;
+      return (Number(a.price) || 0) - (Number(b.price) || 0);
+    });
+  });
 
   const countEl = document.getElementById("item-count-label");
   if (countEl) {
