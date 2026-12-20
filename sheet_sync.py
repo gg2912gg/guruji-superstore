@@ -1,4 +1,5 @@
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import csv
 import hashlib
 import io
@@ -124,18 +125,204 @@ LOCAL_STUDIO_IMAGE_RULES: List[Tuple[Tuple[str, ...], str]] = [
 ]
 
 CATEGORY_ICON_HINTS: List[Tuple[Tuple[str, ...], str]] = [
-    (("milk", "dairy", "curd", "paneer", "butter", "cheese"), "🥛"),
+    (("milk", "dairy", "curd", "dahi", "paneer", "butter", "cheese"), "🥛"),
     (("bread", "pav", "bun", "bakery"), "🍞"),
+    (("breakfast", "cereal", "oats", "cornflake", "muesli", "poha", "dalia"), "🥣"),
+    (("tea", "coffee", "chai"), "☕"),
+    (("oil", "ghee"), "🫒"),
+    (("spice", "masala", "mirch", "haldi"), "🌶️"),
+    (("sauce", "ketchup", "jam", "mayo", "vinegar", "syrup"), "🍅"),
+    (("dry fruit", "nut", "cashew", "walnut", "dates", "anjeer"), "🥜"),
+    (("noodle", "pasta", "soup", "vermicelli", "maggi"), "🍜"),
+    (("biscuit", "cookie", "rusk", "cake", "khari"), "🍪"),
     (("namkeen", "haldiram", "bhujia", "snack", "chips"), "🥨"),
+    (("chocolate", "sweet", "candy", "gum", "mithai"), "🍫"),
     (("drink", "juice", "soda", "water", "cold", "beverage"), "🥤"),
-    (("biscuit", "cookie", "noodle", "maggi"), "🍪"),
-    (("chocolate", "sweet", "candy", "mithai"), "🍫"),
-    (("staple", "atta", "rice", "dal", "oil", "tea", "coffee", "masala", "spice"), "🌾"),
-    (("clean", "soap", "detergent", "bath", "care", "personal", "household"), "🧼"),
+    (("personal care", "shampoo", "hair", "bath", "soap", "handwash"), "🧴"),
+    (("clean", "laundry", "detergent", "dishwash", "household"), "🧼"),
+    (("staple", "atta", "rice", "dal", "besan", "sugar", "salt"), "🌾"),
     (("pooja", "agarbatti", "diya"), "🪔"),
     (("fruit", "veg", "fresh"), "🥬"),
     (("egg",), "🥚"),
 ]
+
+PREFERRED_CATEGORY_ORDER: Dict[str, int] = {
+    "Milk & Dairy": 1,
+    "Bread & Bakery": 2,
+    "Breakfast & Cereals": 3,
+    "Tea & Coffee": 4,
+    "Atta, Dal & Daily Staples": 5,
+    "Cooking Oil & Ghee": 6,
+    "Spices & Masalas": 7,
+    "Sauces, Ketchup & Jam": 8,
+    "Dry Fruits & Nuts": 9,
+    "Noodles, Pasta & Soups": 10,
+    "Biscuits, Rusk & Cakes": 11,
+    "Namkeen, Chips & Snacks": 12,
+    "Chocolates, Candies & Gum": 13,
+    "Cold Drinks & Juices": 14,
+    "Soap, Shampoo & Personal Care": 15,
+    "Home Cleaning & Laundry": 16,
+}
+
+LEGACY_RAW_CATEGORIES = {
+    "",
+    "general",
+    "milk",
+    "dairy products & eggs",
+    "dairy products and eggs",
+    "bread & pav",
+    "soft drinks",
+    "noodles",
+    "namkeen & chips",
+    "biscuits, cakes & cookies",
+    "candies and chocolates",
+    "daily staples",
+}
+
+
+def auto_categorize_product(name: str, raw_category: str = "") -> str:
+    """Assign an intuitive, age-friendly grocery category when sheet Category is blank or legacy."""
+    raw = (raw_category or "").strip()
+    low_c = raw.lower()
+    if raw and low_c not in LEGACY_RAW_CATEGORIES:
+        return raw
+
+    n = (name or "").strip().lower()
+
+    def has(*words: str) -> bool:
+        return any(re.search(r"\b" + re.escape(w) + r"\b", n) for w in words)
+
+    # 1. Personal Care (before spices/haldi & milk cream)
+    if (
+        has(
+            "soap", "hand wash", "handwash", "antiseptic", "body wash", "shampoo",
+            "hair oil", "hair & care", "coconut oil", "almond drops", "dettol icy cool",
+            "godrej no. 1", "cinthol", "pears", "dove syrum", "toothpaste", "colgate",
+        )
+        or "tresemm" in n
+    ):
+        return "Soap, Shampoo & Personal Care"
+
+    # 2. Home Cleaning & Laundry
+    if has(
+        "lizol", "colin", "harpic", "swilo", "neo", "cleanzo", "gainda", "ezee",
+        "godrej fab", "vim", "pitambari", "dishwash", "dish wash", "dishwal",
+        "vanish", "comfort", "fena", "rin bar", "tide", "surf excel",
+    ):
+        return "Home Cleaning & Laundry"
+
+    # 3. Cooking Oil & Ghee
+    if has("ghee", "mustard oil", "cooking oil", "refined oil", "sunlite", "soya oil"):
+        return "Cooking Oil & Ghee"
+
+    # 4. Tea & Coffee (specific tea brands checked before milk 'taaza')
+    if (
+        has("nescafe", "coffee", "red label", "wagh bakri", "brooke bond taaza", "taj mahal", "tata tea", "tata agni", "city gold")
+        or (has("tea") and "green tea" not in n)
+    ):
+        return "Tea & Coffee"
+
+    # 5. Chocolates, Candies & Gum (before biscuits 'oreo' & dairy 'milk', after syrups)
+    if has("syrup"):
+        return "Sauces, Ketchup & Jam"
+    if (
+        "candies" in low_c
+        or "chocolate" in low_c
+        or has(
+            "chocolate", "chocolates", "dairy milk", "milky bar", "kitkat", "snickers",
+            "munch", "perk", "kinder", "gems", "celebrations", "skittles", "mentos",
+            "orbit", "happydent", "centre fresh", "creme wafers",
+        )
+    ):
+        return "Chocolates, Candies & Gum"
+
+    # 6. Biscuits, Rusk & Cakes (before oats/butter/jam/atta/cashew)
+    if (
+        "biscuits" in low_c
+        or "cakes" in low_c
+        or "cookies" in low_c
+        or has(
+            "biscuit", "biscuits", "cookie", "cookies", "rusk", "khari", "chai puri",
+            "fan puff", "chocopie", "crem-bite", "bourbon", "good day", "jim jam",
+            "marie gold", "nice time", "nutri choice", "pure magic", "roll yo",
+            "cadbury oreo", "50-50", "cheeze dipped", "20-20", "crackjack", "krackjack",
+            "parle g", "monaco", "butterlite", "dark fantasy", "gobbles", "cake layerz",
+            "donut cake", "teddy buddy", "choco star", "navjams",
+        )
+        or "britannia tiger" in n
+    ):
+        return "Biscuits, Rusk & Cakes"
+
+    # 7. Noodles, Pasta & Soups (before haldiram/namkeen for Haldiram Delista Macaroni)
+    if (
+        "noodles" in low_c
+        or has(
+            "noodles", "top ramen", "wai wai", "yippee", "pasta", "pazzta", "macroni",
+            "macaroni", "vermicelli", "seviyan", "soup", "lemon coriander",
+        )
+        or "maggi 2 min" in n
+        or "maggi veg atta" in n
+    ):
+        return "Noodles, Pasta & Soups"
+
+    # 8. Namkeen, Chips & Snacks
+    if (
+        "namkeen" in low_c
+        or "chips" in low_c
+        or has(
+            "haldiram", "jabsons", "namkeen", "bhujia", "mixture", "sev", "boondi",
+            "bhelpuri", "bhel", "gathiya", "chiwda", "soysticx", "punjabi tadka",
+            "nut rushers", "nut cracker", "chana cracker", "chana jor garam", "kurkure",
+            "lays", "lay's",
+        )
+    ):
+        return "Namkeen, Chips & Snacks"
+
+    # 9. Spices & Masalas (after atta check for Masala Missi Roti Atta, before Pav/Paneer)
+    if not has("atta", "oats") and (
+        has(
+            "mdh", "everest", "chukde", "jmc", "masala", "mirch", "black pepper",
+            "haldi", "chilli powder", "ginger powder", "white til", "peri peri",
+            "sprinkler table salt",
+        )
+        or "maggi masala" in n
+    ):
+        return "Spices & Masalas"
+
+    # 10. Bread & Bakery (before Milk so English Oven Milk Bread goes here)
+    if "bread" in low_c or has("bread", "pav", "kulcha", "pizza base", "burger bun", "fruit bun"):
+        return "Bread & Bakery"
+
+    # 11. Milk & Dairy
+    if "milk" == low_c or "dairy" in low_c or has("milk", "yakult", "dahi", "paneer", "butter", "cheese", "chach", "buttermilk"):
+        return "Milk & Dairy"
+
+    # 12. Breakfast & Cereals
+    if has("cornflakes", "corn flakes", "muesli", "chocos", "oats", "poha", "dalia"):
+        return "Breakfast & Cereals"
+
+    # 13. Sauces, Ketchup & Jam
+    if has("ketchup", "jam", "mayonnaise", "sauce", "vinegar", "tomato puree", "syrup"):
+        return "Sauces, Ketchup & Jam"
+
+    # 14. Dry Fruits & Nuts
+    if has("anjeer", "dry figs", "walnuts", "cashew", "dates", "badam", "almond") or "moon feat peanuts" in n or "moon feast peanuts" in n:
+        return "Dry Fruits & Nuts"
+
+    # 15. Cold Drinks & Juices
+    if "soft drinks" in low_c or has("coca-cola", "coke", "pepsi", "sprite", "fanta", "thums up", "frooti", "maaza", "limca", "mirinda", "lahori", "sting", "campa", "kesar badam", "bisleri", "kinley", "red bull"):
+        return "Cold Drinks & Juices"
+
+    # 16. Atta, Dal & Daily Staples
+    if "daily staples" in low_c or has(
+        "besan", "sooji", "maida", "atta", "tawa chilla", "soya", "dal", "chana",
+        "rajma", "kabuli", "chola", "moong", "masoor", "urad", "sugar", "khaand",
+        "nariyal boora", "salt", "baking powder", "custard", "corn starch", "rice",
+    ):
+        return "Atta, Dal & Daily Staples"
+
+    return raw or "Atta, Dal & Daily Staples"
 
 STATIC_PRODUCTS_DIR = os.path.join(db.BASE_DIR, "static", "images", "products")
 
@@ -364,10 +551,12 @@ def parse_sheet_csv(csv_text: str) -> Tuple[List[Dict[str, Any]], List[Tuple[str
         if not name:
             continue
 
-        category = (row_map.get("category") or row_map.get("cat") or "General").strip()
+        raw_category = (row_map.get("category") or row_map.get("cat") or "").strip()
+        category = auto_categorize_product(name, raw_category)
         cat_icon_explicit = (row_map.get("category icon") or row_map.get("icon") or "").strip()
         if category not in seen_cats:
-            seen_cats[category] = (suggest_category_icon(category, cat_icon_explicit), cat_seq)
+            sort_val = PREFERRED_CATEGORY_ORDER.get(category, 100 + cat_seq)
+            seen_cats[category] = (suggest_category_icon(category, cat_icon_explicit), sort_val)
             cat_seq += 1
 
         unit = (
@@ -443,6 +632,72 @@ def get_sync_status() -> Dict[str, Any]:
     return dict(_last_sync_status)
 
 
+_backfill_lock = threading.Lock()
+_backfill_active = False
+
+
+def _schedule_image_backfill(missing_items: List[Tuple[str, str]]) -> None:
+    """Resolve missing online product packshots in background without stalling sheet sync."""
+    global _backfill_active
+    if not missing_items:
+        return
+    with _backfill_lock:
+        if _backfill_active:
+            return
+        _backfill_active = True
+
+    unique_pairs: List[Tuple[str, str]] = []
+    seen = set()
+    for pname, punit in missing_items:
+        key = (pname.strip().lower(), punit.strip().lower())
+        if key not in seen:
+            seen.add(key)
+            unique_pairs.append((pname, punit))
+
+    def _worker() -> None:
+        global _backfill_active
+        try:
+            resolved: List[Tuple[str, str, str]] = []
+
+            def _fetch_one(item: Tuple[str, str]) -> Optional[Tuple[str, str, str]]:
+                pname, punit = item
+                url = _auto_fetch_online_packshot(pname, punit)
+                if url:
+                    return (url, pname.strip().lower(), punit.strip().lower())
+                return None
+
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                for res in pool.map(_fetch_one, unique_pairs):
+                    if res:
+                        resolved.append(res)
+
+            for idx in range(0, len(resolved), 25):
+                batch = resolved[idx : idx + 25]
+                conn_b = db.get_db()
+                cur_b = conn_b.cursor()
+                try:
+                    cur_b.executemany(
+                        """
+                        UPDATE products
+                        SET image_url = ?
+                        WHERE LOWER(TRIM(name)) = ?
+                          AND LOWER(TRIM(unit)) = ?
+                          AND COALESCE(TRIM(image_url), '') = ''
+                        """,
+                        batch,
+                    )
+                    conn_b.commit()
+                except Exception:
+                    conn_b.rollback()
+                finally:
+                    conn_b.close()
+        finally:
+            with _backfill_lock:
+                _backfill_active = False
+
+    threading.Thread(target=_worker, daemon=True, name="sheet-img-backfill").start()
+
+
 def sync_from_google_sheet(force: bool = False) -> Dict[str, Any]:
     global _last_csv_hash, _last_check_ts
     with _sync_lock:
@@ -485,7 +740,7 @@ def sync_from_google_sheet(force: bool = False) -> Dict[str, Any]:
             _last_sync_status["last_error"] = ""
             return get_sync_status()
 
-        # Resolve images outside the DB transaction so external lookups don't hold DB locks
+        # Resolve instant images outside the DB transaction; queue unpictured rows for background packshot fetch
         conn_existing = db.get_db()
         cur_existing = conn_existing.cursor()
         cur_existing.execute("SELECT id, name, unit, image_url FROM products")
@@ -500,6 +755,7 @@ def sync_from_google_sheet(force: bool = False) -> Dict[str, Any]:
             existing_by_key.setdefault(k, []).append(dict(r))
 
         resolved_imgs: Dict[Tuple[str, str], str] = {}
+        missing_image_items: List[Tuple[str, str]] = []
         for p in parsed_products:
             k = (p["name"].strip().lower(), p["unit"].strip().lower())
             if k in resolved_imgs:
@@ -516,34 +772,48 @@ def sync_from_google_sheet(force: bool = False) -> Dict[str, Any]:
             if prev_img:
                 resolved_imgs[k] = prev_img
                 continue
-            resolved_imgs[k] = _auto_fetch_online_packshot(p["name"], p["unit"])
+            cached_img = _online_image_cache.get(_clean_search_name(p["name"]).lower(), "")
+            if cached_img:
+                resolved_imgs[k] = cached_img
+                continue
+            resolved_imgs[k] = ""
+            missing_image_items.append((p["name"], p["unit"]))
 
-        # Apply atomic diff into active database (Neon Postgres / SQLite)
+        # Apply fast batched diff into active database (Neon Postgres / SQLite)
         conn = db.get_db()
         cur = conn.cursor()
         try:
             sheet_cat_names = set()
+            cat_updates = []
+            cat_inserts = []
             for cname, default_icon, sort_order in parsed_categories:
                 sheet_cat_names.add(cname)
                 if cname in existing_cats:
-                    cur.execute(
-                        "UPDATE categories SET sort_order = ?, is_active = 1 WHERE id = ?",
-                        (sort_order, existing_cats[cname]["id"]),
-                    )
+                    cat_updates.append((default_icon, sort_order, existing_cats[cname]["id"]))
                 else:
-                    cur.execute(
-                        """
-                        INSERT INTO categories (name, icon, sort_order, is_active, created_at)
-                        VALUES (?, ?, ?, 1, ?)
-                        """,
-                        (cname, default_icon, sort_order, now_str),
-                    )
+                    cat_inserts.append((cname, default_icon, sort_order, now_str))
 
-            for old_cname, old_cat in existing_cats.items():
-                if old_cname not in sheet_cat_names:
-                    cur.execute("DELETE FROM categories WHERE id = ?", (old_cat["id"],))
+            if cat_updates:
+                cur.executemany(
+                    "UPDATE categories SET icon = ?, sort_order = ?, is_active = 1 WHERE id = ?",
+                    cat_updates,
+                )
+            if cat_inserts:
+                cur.executemany(
+                    """
+                    INSERT INTO categories (name, icon, sort_order, is_active, created_at)
+                    VALUES (?, ?, ?, 1, ?)
+                    """,
+                    cat_inserts,
+                )
 
-            keep_ids = set()
+            cat_deletes = [(old_cat["id"],) for old_cname, old_cat in existing_cats.items() if old_cname not in sheet_cat_names]
+            if cat_deletes:
+                cur.executemany("DELETE FROM categories WHERE id = ?", cat_deletes)
+
+            matched_ids = set()
+            prod_updates = []
+            prod_inserts = []
             for p in parsed_products:
                 k = (p["name"].strip().lower(), p["unit"].strip().lower())
                 img_url = p["explicit_image_url"] or resolved_imgs.get(k, "")
@@ -551,15 +821,8 @@ def sync_from_google_sheet(force: bool = False) -> Dict[str, Any]:
                 existing = existing_list.pop(0) if existing_list else None
                 if existing:
                     pid = existing["id"]
-                    keep_ids.add(pid)
-                    cur.execute(
-                        """
-                        UPDATE products
-                        SET name = ?, category = ?, unit = ?, price = ?, mrp = ?,
-                            image_url = ?, is_available = ?, stock_quantity = ?,
-                            featured = ?, barcode = ?
-                        WHERE id = ?
-                        """,
+                    matched_ids.add(pid)
+                    prod_updates.append(
                         (
                             p["name"],
                             p["category"],
@@ -572,15 +835,10 @@ def sync_from_google_sheet(force: bool = False) -> Dict[str, Any]:
                             p["featured"],
                             p["barcode"],
                             pid,
-                        ),
+                        )
                     )
                 else:
-                    pid = db._insert_returning_id(
-                        cur,
-                        """
-                        INSERT INTO products (name, category, unit, price, mrp, image_url, is_available, stock_quantity, featured, barcode)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
+                    prod_inserts.append(
                         (
                             p["name"],
                             p["category"],
@@ -592,13 +850,32 @@ def sync_from_google_sheet(force: bool = False) -> Dict[str, Any]:
                             p["stock_quantity"],
                             p["featured"],
                             p["barcode"],
-                        ),
+                        )
                     )
-                    keep_ids.add(pid)
 
-            for r in existing_rows:
-                if r["id"] not in keep_ids:
-                    cur.execute("DELETE FROM products WHERE id = ?", (r["id"],))
+            if prod_updates:
+                cur.executemany(
+                    """
+                    UPDATE products
+                    SET name = ?, category = ?, unit = ?, price = ?, mrp = ?,
+                        image_url = ?, is_available = ?, stock_quantity = ?,
+                        featured = ?, barcode = ?
+                    WHERE id = ?
+                    """,
+                    prod_updates,
+                )
+            if prod_inserts:
+                cur.executemany(
+                    """
+                    INSERT INTO products (name, category, unit, price, mrp, image_url, is_available, stock_quantity, featured, barcode)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    prod_inserts,
+                )
+
+            prod_deletes = [(r["id"],) for r in existing_rows if r["id"] not in matched_ids]
+            if prod_deletes:
+                cur.executemany("DELETE FROM products WHERE id = ?", prod_deletes)
 
             conn.commit()
         except Exception as exc:
@@ -619,6 +896,7 @@ def sync_from_google_sheet(force: bool = False) -> Dict[str, Any]:
                 "last_error": "",
             }
         )
+        _schedule_image_backfill(missing_image_items)
         return {**get_sync_status(), "changed": True}
 
 

@@ -59,6 +59,11 @@ class _PgCursor:
             self._cur.execute(pg_sql, params)
         return self
 
+    def executemany(self, sql: str, seq_of_params):
+        pg_sql = sql.replace("?", "%s")
+        self._cur.executemany(pg_sql, seq_of_params)
+        return self
+
     def fetchone(self):
         return self._cur.fetchone()
 
