@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import csv
 import hashlib
 import io
+import json
 import os
 import re
 import threading
@@ -78,48 +79,57 @@ LOCAL_STUDIO_IMAGE_RULES: List[Tuple[Tuple[str, ...], str]] = [
     (("bisleri",), "/static/images/products/bisleri.jpg?v=20261217_6"),
     (("kinley",), "/static/images/products/kinley.jpg?v=20261217_6"),
     # Haldiram & Snacks
-    (("all in one",), "/static/images/products/haldiram_all_in_one.jpg?v=20261217_6"),
-    (("aloo bhujia",), "/static/images/products/haldiram_aloo_bhujia.jpg?v=20261217_6"),
+    (("haldiram", "all in one"), "/static/images/products/haldiram_all_in_one.jpg?v=20261217_6"),
+    (("haldiram", "aloo bhujia"), "/static/images/products/haldiram_aloo_bhujia.jpg?v=20261217_6"),
+    (("haldiram", "bhelpuri"), "/static/images/products/haldiram_bhel_puri.jpg"),
+    (("haldiram", "fatafat bhel"), "/static/images/products/haldiram_fatafat_bhel.jpg"),
+    (("haldiram", "chana jor garam"), "/static/images/products/haldiram_chana_jor_garam.jpg"),
+    (("haldiram", "chatpata dal"), "/static/images/products/haldiram_chatpata_dal_1.jpg"),
+    (("haldiram", "lite chiwda"), "/static/images/products/haldiram_lite_chiwda.jpg"),
+    (("haldiram", "chai puri"), "/static/images/products/haldiram_chai_puri.jpg"),
+    (("haldiram", "boondi"), "/static/images/products/haldiram_boondi.jpg"),
     (("bikaneri bhujia",), "/static/images/products/haldiram_bikaneri_bhujia.jpg?v=20261217_6"),
     (("bhujia sev",), "/static/images/products/haldiram_bhujia_sev.jpg?v=20261217_6"),
-    (("moong dal",), "/static/images/products/haldiram_moong_dal.jpg?v=20261217_6"),
-    (("navrattan",), "/static/images/products/haldiram_navrattan.jpg?v=20261217_6"),
-    (("nut cracker",), "/static/images/products/haldiram_nut_cracker.jpg?v=20261217_6"),
-    (("punjabi tadka",), "/static/images/products/haldiram_punjabi_tadka.jpg?v=20261217_6"),
-    (("khatta meetha",), "/static/images/products/haldiram_khatta_meetha.jpg?v=20261217_6"),
-    (("corn flakes mixture",), "/static/images/products/haldiram_corn_flakes_mixture.jpg?v=20261217_6"),
-    (("dal biji",), "/static/images/products/haldiram_dal_biji.jpg?v=20261217_6"),
-    (("dry fruit mix",), "/static/images/products/haldiram_dry_fruit_mix.jpg?v=20261217_6"),
-    (("salted peanuts",), "/static/images/products/haldiram_salted_peanuts.jpg?v=20261217_6"),
-    (("tasty nuts",), "/static/images/products/haldiram_tasty_nuts.jpg?v=20261217_6"),
-    (("maggi",), "/static/images/products/maggi.jpg?v=20261217_6"),
+    (("haldiram", "moong dal"), "/static/images/products/haldiram_moong_dal.jpg?v=20261217_6"),
+    (("haldiram", "navrattan"), "/static/images/products/haldiram_navrattan.jpg?v=20261217_6"),
+    (("haldiram", "nut cracker"), "/static/images/products/haldiram_nut_cracker.jpg?v=20261217_6"),
+    (("haldiram", "punjabi tadka"), "/static/images/products/haldiram_punjabi_tadka.jpg?v=20261217_6"),
+    (("haldiram", "khatta meetha"), "/static/images/products/haldiram_khatta_meetha.jpg?v=20261217_6"),
+    (("haldiram", "cornflakes mixture"), "/static/images/products/haldiram_corn_flakes_mixture.jpg?v=20261217_6"),
+    (("haldiram", "corn flakes mixture"), "/static/images/products/haldiram_corn_flakes_mixture.jpg?v=20261217_6"),
+    (("haldiram", "dal biji"), "/static/images/products/haldiram_dal_biji.jpg?v=20261217_6"),
+    (("haldiram", "dry fruit mix"), "/static/images/products/haldiram_dry_fruit_mix.jpg?v=20261217_6"),
+    (("haldiram", "salted peanuts"), "/static/images/products/haldiram_salted_peanuts.jpg?v=20261217_6"),
+    (("haldiram", "tasty nuts"), "/static/images/products/haldiram_tasty_nuts.jpg?v=20261217_6"),
+    (("maggi", "2 minutes"), "/static/images/products/maggi.jpg?v=20261217_6"),
     (("kurkure",), "/static/images/products/kurkure.jpg?v=20261217_6"),
     (("lays", "magic"), "/static/images/products/lays_magic.jpg?v=20261217_6"),
     (("lay's", "magic"), "/static/images/products/lays_magic.jpg?v=20261217_6"),
     (("lays", "classic"), "/static/images/products/lays_classic.jpg?v=20261217_6"),
     (("lay's", "classic"), "/static/images/products/lays_classic.jpg?v=20261217_6"),
     (("parle-g",), "/static/images/products/parle_g.jpg?v=20261217_6"),
-    (("parle g",), "/static/images/products/parle_g.jpg?v=20261217_6"),
-    (("good day",), "/static/images/products/good_day.jpg?v=20261217_6"),
+    (("parle g", "gold"), "/static/images/products/parle_g.jpg?v=20261217_6"),
+    (("good day", "butter cookies"), "/static/images/products/good_day.jpg?v=20261217_6"),
     (("marie gold",), "/static/images/products/marie_gold.jpg?v=20261217_6"),
-    (("oreo",), "/static/images/products/oreo.jpg?v=20261217_6"),
+    (("cadbury", "oreo"), "/static/images/products/oreo.jpg?v=20261217_6"),
     (("bourbon",), "/static/images/products/bourbon.jpg?v=20261217_6"),
-    (("dairy milk",), "/static/images/products/dairy_milk.jpg?v=20261217_6"),
+    (("cadbury", "dairy milk", "chocolate"), "/static/images/products/dairy_milk.jpg?v=20261217_6"),
     # Staples & Household
-    (("aashirvaad",), "/static/images/products/aashirvaad_atta.jpg?v=20261217_6"),
+    (("aashirvaad", "atta"), "/static/images/products/aashirvaad_atta.jpg?v=20261217_6"),
     (("fortune", "mustard"), "/static/images/products/fortune_mustard.jpg?v=20261217_6"),
     (("fortune", "sunlite"), "/static/images/products/fortune_sunlite.jpg?v=20261217_6"),
     (("india gate",), "/static/images/products/india_gate.jpg?v=20261217_6"),
     (("tata salt",), "/static/images/products/tata_salt.jpg?v=20261217_6"),
-    (("tata tea",), "/static/images/products/tata_tea.jpg?v=20261217_6"),
+    (("tata tea", "premium"), "/static/images/products/tata_tea.jpg?v=20261217_6"),
     (("nescafe",), "/static/images/products/nescafe.jpg?v=20261217_6"),
     (("toor dal",), "/static/images/products/toor_dal.jpg?v=20261217_6"),
     (("surf excel",), "/static/images/products/surf_excel.jpg?v=20261217_6"),
-    (("vim",), "/static/images/products/vim_liquid.jpg?v=20261217_6"),
-    (("harpic",), "/static/images/products/harpic.jpg?v=20261217_6"),
-    (("lizol",), "/static/images/products/lizol.jpg?v=20261217_6"),
-    (("dettol", "liquid"), "/static/images/products/dettol_liquid.jpg?v=20261217_6"),
-    (("dettol",), "/static/images/products/dettol_soap.jpg?v=20261217_6"),
+    (("vim", "liquid"), "/static/images/products/vim_liquid.jpg?v=20261217_6"),
+    (("vim", "gel"), "/static/images/products/vim_liquid.jpg?v=20261217_6"),
+    (("harpic", "total clean"), "/static/images/products/harpic.jpg?v=20261217_6"),
+    (("lizol", "citrus"), "/static/images/products/lizol.jpg?v=20261217_6"),
+    (("dettol", "antiseptic"), "/static/images/products/dettol_liquid.jpg?v=20261217_6"),
+    (("dettol", "original", "soap"), "/static/images/products/dettol_soap.jpg?v=20261217_6"),
     (("lifebuoy",), "/static/images/products/lifebuoy.jpg?v=20261217_6"),
     (("colgate",), "/static/images/products/colgate.jpg?v=20261217_6"),
 ]
@@ -362,10 +372,54 @@ def extract_sheet_id_and_gid(sheet_url: str) -> Tuple[Optional[str], str]:
     return sheet_id, gid
 
 
+VERIFIED_IMAGES_FILE = os.path.join(db.BASE_DIR, "verified_product_images.json")
+_VERIFIED_IMAGE_MAP: Optional[Dict[str, str]] = None
+
+_BAD_IMAGE_SUBSTRS = (
+    "81gansukp3l",
+    "712b3y+jkql",
+    "a1ocudrchil",
+    "aplus-media",
+    "encrypted-tbn",
+    "logo",
+    "banner",
+    "placeholder",
+    "sprite",
+    "favicon",
+)
+
+
+def _get_verified_image_map() -> Dict[str, str]:
+    global _VERIFIED_IMAGE_MAP
+    if _VERIFIED_IMAGE_MAP is None:
+        try:
+            with open(VERIFIED_IMAGES_FILE, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+            _VERIFIED_IMAGE_MAP = {
+                str(k).strip().lower(): str(v).strip()
+                for k, v in raw.items()
+                if str(v).strip()
+            }
+        except Exception:
+            _VERIFIED_IMAGE_MAP = {}
+    return _VERIFIED_IMAGE_MAP
+
+
+def lookup_verified_image(product_name: str) -> str:
+    return _get_verified_image_map().get((product_name or "").strip().lower(), "")
+
+
+def _is_usable_image_url(url: str) -> bool:
+    u = (url or "").strip().lower()
+    if not u:
+        return False
+    return not any(b in u for b in _BAD_IMAGE_SUBSTRS)
+
+
 def match_local_studio_image(product_name: str, unit: str = "") -> str:
     hay = f"{product_name} {unit}".lower()
     for tokens, rel_url in LOCAL_STUDIO_IMAGE_RULES:
-        if all(t in hay for t in tokens):
+        if all(re.search(r"\b" + re.escape(t) + r"\b", hay) for t in tokens):
             # Strip query param to check local file existence cleanly
             rel_path = rel_url.split("?")[0].lstrip("/")
             abs_path = os.path.join(db.BASE_DIR, *rel_path.split("/"))
@@ -380,6 +434,17 @@ def _clean_search_name(product_name: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+def _token_overlap_ok(query_name: str, candidate_text: str) -> bool:
+    stop = {"pack", "of", "pcs", "pc", "and", "with", "the", "for", "buy", "get", "free", "in", "n"}
+    q_toks = {t for t in re.findall(r"[a-z0-9]+", query_name.lower()) if len(t) >= 2 and t not in stop}
+    c_toks = set(re.findall(r"[a-z0-9]+", (candidate_text or "").lower()))
+    if not q_toks:
+        return False
+    ov = len(q_toks & c_toks)
+    needed = 1 if len(q_toks) == 1 else max(2, int(len(q_toks) * 0.5))
+    return ov >= needed
+
+
 def _auto_fetch_online_packshot(product_name: str, unit: str = "") -> str:
     """Fallback online product packshot finder for newly added sheet items."""
     clean_name = _clean_search_name(product_name)
@@ -391,8 +456,8 @@ def _auto_fetch_online_packshot(product_name: str, unit: str = "") -> str:
         "User-Agent": "GurujiSuperstore/1.0 (+https://gurujisuperstore.onrender.com)"
     }
 
-    # 1. OpenFoodFacts product search (always clean front packshots, never hand-held)
-    for host in ("world.openfoodfacts.org", "in.openfoodfacts.org"):
+    # 1. OpenFoodFacts product search with product-title overlap check
+    for host in ("in.openfoodfacts.org", "world.openfoodfacts.org"):
         try:
             off_url = (
                 f"https://{host}/cgi/search.pl?"
@@ -402,7 +467,7 @@ def _auto_fetch_online_packshot(product_name: str, unit: str = "") -> str:
                         "search_simple": 1,
                         "action": "process",
                         "json": 1,
-                        "page_size": 5,
+                        "page_size": 8,
                     }
                 )
             )
@@ -410,18 +475,21 @@ def _auto_fetch_online_packshot(product_name: str, unit: str = "") -> str:
             if r.status_code == 200 and r.text.lstrip().startswith("{"):
                 prods = r.json().get("products") or []
                 for p in prods:
+                    cand_text = f"{p.get('brands', '')} {p.get('product_name', '')}"
+                    if not _token_overlap_ok(clean_name, cand_text):
+                        continue
                     img = (
                         p.get("image_front_url")
                         or p.get("image_front_small_url")
                         or p.get("image_url")
                     )
-                    if img and img.startswith("http"):
+                    if img and img.startswith("http") and _is_usable_image_url(img):
                         _online_image_cache[cache_key] = img
                         return img
         except Exception:
             pass
 
-    # 2. Clean Indian grocery CDN search fallback (BigBasket / Blinkit / Zepto / Amazon / Flipkart / JioMart)
+    # 2. Clean Indian grocery CDN search fallback with title metadata verification
     try:
         q_str = f"{clean_name} bigbasket OR blinkit".strip()
         bing_url = f"https://www.bing.com/images/async?q={urllib.parse.quote_plus(q_str)}&mkt=en-IN&cc=IN"
@@ -435,13 +503,26 @@ def _auto_fetch_online_packshot(product_name: str, unit: str = "") -> str:
                 "bbassets.com",
                 "cdn.grofers.com",
                 "zeptonow.com",
-                "jiomart.com",
+                "jiomartjcp.com",
                 "m.media-amazon.com",
                 "rukminim",
                 "bigbasket.com",
             )
-            for candidate in re.findall(r'murl&quot;:&quot;(https?://[^&]+?)&quot;', r2.text):
-                if any(cdn in candidate.lower() for cdn in trusted_cdns):
+            import html as _html
+
+            for raw_m in re.findall(r'\bm="(\{[^"]+\})"', r2.text):
+                try:
+                    meta = json.loads(_html.unescape(raw_m))
+                except Exception:
+                    continue
+                candidate = (meta.get("murl") or "").strip()
+                title = f"{meta.get('t', '')} {meta.get('purl', '')}"
+                if (
+                    candidate.startswith("http")
+                    and any(cdn in candidate.lower() for cdn in trusted_cdns)
+                    and _is_usable_image_url(candidate)
+                    and _token_overlap_ok(clean_name, title)
+                ):
                     _online_image_cache[cache_key] = candidate
                     return candidate
     except Exception:
@@ -763,17 +844,28 @@ def sync_from_google_sheet(force: bool = False) -> Dict[str, Any]:
             if p["explicit_image_url"]:
                 resolved_imgs[k] = p["explicit_image_url"]
                 continue
+            verified_img = lookup_verified_image(p["name"])
+            if verified_img:
+                resolved_imgs[k] = verified_img
+                continue
             local_img = match_local_studio_image(p["name"], p["unit"])
             if local_img:
                 resolved_imgs[k] = local_img
                 continue
             prev_list = existing_by_key.get(k) or []
-            prev_img = next(((item.get("image_url") or "").strip() for item in prev_list if (item.get("image_url") or "").strip()), "")
+            prev_img = next(
+                (
+                    (item.get("image_url") or "").strip()
+                    for item in prev_list
+                    if _is_usable_image_url(item.get("image_url") or "")
+                ),
+                "",
+            )
             if prev_img:
                 resolved_imgs[k] = prev_img
                 continue
             cached_img = _online_image_cache.get(_clean_search_name(p["name"]).lower(), "")
-            if cached_img:
+            if cached_img and _is_usable_image_url(cached_img):
                 resolved_imgs[k] = cached_img
                 continue
             resolved_imgs[k] = ""
