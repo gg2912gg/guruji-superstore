@@ -77,7 +77,7 @@ function startAdminPolling() {
       fetchOrders();
       fetchStats();
     }
-  }, 8000);
+  }, 6000);
 }
 
 async function refreshOrdersNow() {
@@ -119,10 +119,12 @@ async function loadAdminData() {
     fetchCoupons(),
     fetchDeliveryTiers(),
     fetchSettings(),
+    fetchAlertSettings(),
     fetchBuckets(),
     fetchGoogleSheetStatus()
   ]);
   updateConnectionBadge();
+  updateBrowserAlertBtn();
 }
 
 function updateConnectionBadge() {
@@ -172,6 +174,7 @@ async function fetchOrders() {
       if (newlyArrived.length > 0) {
         playOrderChime(newlyArrived[0]);
         showNewOrderToast(newlyArrived[0]);
+        triggerBrowserOrderNotification(newlyArrived[0]);
       }
     }
     knownOrderIds = new Set(freshOrders.map(o => o.id));
@@ -184,7 +187,104 @@ async function fetchOrders() {
   }
 }
 
+function formatOrderAge(createdAtStr) {
+  if (!createdAtStr) return "";
+  const iso = String(createdAtStr).replace(" ", "T");
+  const dt = new Date(iso);
+  if (isNaN(dt.getTime())) return "";
+  const mins = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 60000));
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  return `${hrs}h ${mins % 60}m ago`;
+}
+
+function renderLiveOrdersTicker() {
+  const summaryEl = document.getElementById("live-ticker-summary");
+  const itemsEl = document.getElementById("live-ticker-items");
+  if (!summaryEl || !itemsEl) return;
+
+  const active = adminOrders.filter(o => ["RECEIVED", "PACKING", "OUT_FOR_DELIVERY"].includes(o.order_status));
+  const recCnt = active.filter(o => o.order_status === "RECEIVED").length;
+  const packCnt = active.filter(o => o.order_status === "PACKING").length;
+  const delCnt = active.filter(o => o.order_status === "OUT_FOR_DELIVERY").length;
+
+  if (active.length === 0) {
+    summaryEl.innerText = "Waiting for new orders • Alerts active";
+    itemsEl.innerHTML = `<span style="font-size: 11.5px; color: #94a3b8;">New orders and live stage transitions will stream here automatically.</span>`;
+    return;
+  }
+
+  summaryEl.innerText = `${active.length} active: ${recCnt} Received • ${packCnt} Packing • ${delCnt} Out for Delivery`;
+  const pillColorMap = {
+    "RECEIVED": "#f59e0b",
+    "PACKING": "#3b82f6",
+    "OUT_FOR_DELIVERY": "#22c55e"
+  };
+  itemsEl.innerHTML = active.map(o => `
+    <div style="flex: 0 0 auto; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); border-radius: 10px; padding: 6px 10px; font-size: 11.5px; cursor: pointer;"
+         onclick="filterOrdersByStatus('${o.order_status}')">
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <span style="width: 7px; height: 7px; border-radius: 50%; background: ${pillColorMap[o.order_status] || '#fff'}; display: inline-block;"></span>
+        <strong>#${escAdminHtml(o.id)}</strong>
+        <span style="color: #86efac; font-weight: 800;">₹${o.total_amount}</span>
+        <span style="opacity: 0.8; font-size: 10.5px;">${formatOrderAge(o.created_at)}</span>
+      </div>
+      <div style="font-size: 10.5px; color: #cbd5e1; margin-top: 2px;">
+        Flat ${escAdminHtml(o.flat_no)}, ${escAdminHtml(o.tower)} • ${escAdminHtml(o.order_status.replace(/_/g, " "))}
+      </div>
+    </div>
+  `).join("");
+}
+
+function filterOrdersByStatus(status) {
+  currentStatusFilter = status || "ALL";
+  document.querySelectorAll(".order-filter-pill").forEach(p => {
+    p.classList.toggle("active", p.dataset.status === currentStatusFilter);
+  });
+  renderOrders();
+}
+
+function updateBrowserAlertBtn() {
+  const btn = document.getElementById("btn-enable-browser-alerts");
+  if (!btn || !("Notification" in window)) return;
+  if (Notification.permission === "granted") {
+    btn.innerText = "🔔 Browser Alerts ON";
+    btn.style.background = "#16a34a";
+  } else if (Notification.permission === "denied") {
+    btn.innerText = "🔕 Alerts Blocked in Browser";
+  } else {
+    btn.innerText = "🔔 Enable Phone/Browser Alerts";
+  }
+}
+
+async function requestBrowserOrderAlerts(btn) {
+  if (!("Notification" in window)) {
+    alert("This browser does not support desktop/mobile popup notifications. Use the free ntfy app or CallMeBot WhatsApp alerts in Store Settings!");
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  updateBrowserAlertBtn();
+  if (perm === "granted") {
+    new Notification("Guruji Superstore Alerts Enabled", {
+      body: "You will now receive instant popups on this device when orders arrive.",
+      icon: "/static/images/icon-192.png"
+    });
+  }
+}
+
+function triggerBrowserOrderNotification(order, customTitle) {
+  try {
+    if ("Notification" in window && Notification.permission === "granted" && order) {
+      const title = customTitle || `🔔 New Order #${order.id} (₹${order.total_amount})`;
+      const body = `${order.customer_name} • Flat ${order.flat_no}, ${order.tower}, ${order.society_name}`;
+      new Notification(title, { body, icon: "/static/images/icon-192.png" });
+    }
+  } catch (e) {}
+}
+
 function renderOrders() {
+  renderLiveOrdersTicker();
   const container = document.getElementById("admin-orders-list");
   if (!container) return;
 
@@ -1708,11 +1808,15 @@ function setupWebSocket() {
             knownOrderIds.add(msg.order.id);
             playOrderChime(msg.order);
             showNewOrderToast(msg.order);
+            triggerBrowserOrderNotification(msg.order);
           }
           fetchOrders();
           fetchStats();
           fetchProducts();
         } else if (msg.event === "order_status_updated") {
+          if (msg.order) {
+            triggerBrowserOrderNotification(msg.order, `Order #${msg.order_id} -> ${String(msg.new_status || "").replace(/_/g, " ")}`);
+          }
           fetchOrders();
           fetchStats();
         } else if (msg.event === "inventory_updated") {
@@ -2071,6 +2175,82 @@ async function syncGoogleSheetNow(btn) {
   }
 }
 
+async function fetchAlertSettings() {
+  try {
+    const res = await fetch("/api/admin/alert-settings");
+    if (!res.ok) return;
+    const cfg = await res.json();
+    if (document.getElementById("alert-ntfy-topic")) document.getElementById("alert-ntfy-topic").value = cfg.ntfy_topic || "";
+    if (document.getElementById("alert-wa-phone")) document.getElementById("alert-wa-phone").value = cfg.callmebot_phone || "919717812829";
+    if (document.getElementById("alert-wa-apikey")) document.getElementById("alert-wa-apikey").value = cfg.callmebot_apikey || "";
+    if (document.getElementById("alert-tg-token")) document.getElementById("alert-tg-token").value = cfg.telegram_bot_token || "";
+    if (document.getElementById("alert-tg-chat-id")) document.getElementById("alert-tg-chat-id").value = cfg.telegram_chat_id || "";
+  } catch (err) {
+    console.error("Failed to fetch alert settings", err);
+  }
+}
+
+async function saveAlertSettings(e) {
+  e.preventDefault();
+  const payload = {
+    ntfy_topic: document.getElementById("alert-ntfy-topic")?.value.trim() || "",
+    callmebot_phone: document.getElementById("alert-wa-phone")?.value.trim() || "",
+    callmebot_apikey: document.getElementById("alert-wa-apikey")?.value.trim() || "",
+    telegram_bot_token: document.getElementById("alert-tg-token")?.value.trim() || "",
+    telegram_chat_id: document.getElementById("alert-tg-chat-id")?.value.trim() || ""
+  };
+  try {
+    const res = await fetch("/api/admin/alert-settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      alert("Alert settings saved!");
+    } else {
+      alert("Failed to save alert settings");
+    }
+  } catch (err) {
+    alert("Error saving alert settings: " + err.message);
+  }
+}
+
+async function sendTestOrderAlert(btn) {
+  const resultEl = document.getElementById("alert-test-result");
+  const orig = btn ? btn.innerText : "";
+  if (btn) { btn.disabled = true; btn.innerText = "Sending..."; }
+  try {
+    // Save current inputs first before testing
+    await fetch("/api/admin/alert-settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ntfy_topic: document.getElementById("alert-ntfy-topic")?.value.trim() || "",
+        callmebot_phone: document.getElementById("alert-wa-phone")?.value.trim() || "",
+        callmebot_apikey: document.getElementById("alert-wa-apikey")?.value.trim() || "",
+        telegram_bot_token: document.getElementById("alert-tg-token")?.value.trim() || "",
+        telegram_chat_id: document.getElementById("alert-tg-chat-id")?.value.trim() || ""
+      })
+    });
+    const res = await fetch("/api/admin/test-alerts", { method: "POST" });
+    const data = await res.json();
+    if (resultEl && data.results) {
+      const r = data.results;
+      resultEl.style.display = "block";
+      resultEl.innerHTML = `
+        <strong>Test Alert Results:</strong><br>
+        • Mobile App (ntfy): <strong>${escAdminHtml(r.ntfy?.status || '')}</strong> — ${escAdminHtml(r.ntfy?.detail || '')}<br>
+        • WhatsApp (CallMeBot): <strong>${escAdminHtml(r.whatsapp_callmebot?.status || '')}</strong> — ${escAdminHtml(r.whatsapp_callmebot?.detail || '')}<br>
+        • Telegram: <strong>${escAdminHtml(r.telegram?.status || '')}</strong> — ${escAdminHtml(r.telegram?.detail || '')}
+      `;
+    }
+  } catch (err) {
+    alert("Failed to send test alert: " + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerText = orig; }
+  }
+}
+
 // Event Listeners setup
 function setupEventListeners() {
   document.getElementById("pin-form")?.addEventListener("submit", verifyPin);
@@ -2087,6 +2267,7 @@ function setupEventListeners() {
   document.getElementById("add-banner-form")?.addEventListener("submit", submitNewBanner);
   document.getElementById("new-banner-file")?.addEventListener("change", handleBannerFileSelect);
   document.getElementById("general-settings-form")?.addEventListener("submit", saveGeneralSettings);
+  document.getElementById("alert-settings-form")?.addEventListener("submit", saveAlertSettings);
   document.getElementById("toggle-store-open")?.addEventListener("change", toggleStoreOpenState);
 
   document.querySelectorAll(".order-filter-pill").forEach(pill => {

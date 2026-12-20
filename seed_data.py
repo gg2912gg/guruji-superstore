@@ -143,7 +143,12 @@ def seed():
         "delivery_area": "Fortunate Prime, Fortune Residency & Nearby, Rajnagar Extension",
         "delivery_eta": "Instant Delivery",
         "admin_pin": "2607",
-        "google_sheet_url": "https://docs.google.com/spreadsheets/d/10LJEhHJc1agKPYHP5uJgPkxEA4NGIvf8Z5a80Eh0Jjg/edit?usp=sharing"
+        "google_sheet_url": "https://docs.google.com/spreadsheets/d/10LJEhHJc1agKPYHP5uJgPkxEA4NGIvf8Z5a80Eh0Jjg/edit?usp=sharing",
+        "ntfy_topic": "guruji-superstore-orders-9717812829",
+        "callmebot_phone": "919717812829",
+        "callmebot_apikey": "",
+        "telegram_bot_token": "",
+        "telegram_chat_id": ""
     }
     for k, v in default_settings.items():
         insert_setting_if_missing(k, v)

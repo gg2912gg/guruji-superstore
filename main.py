@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 import database as db
 import seed_data
 import sheet_sync
+import order_alerts
 
 # Ensure DB is initialized
 db.init_db()
@@ -177,6 +178,13 @@ class CategoryUpdateModel(BaseModel):
 class GoogleSheetSyncRequest(BaseModel):
     sheet_url: Optional[str] = None
 
+class AlertSettingsRequest(BaseModel):
+    ntfy_topic: Optional[str] = ""
+    callmebot_phone: Optional[str] = ""
+    callmebot_apikey: Optional[str] = ""
+    telegram_bot_token: Optional[str] = ""
+    telegram_chat_id: Optional[str] = ""
+
 # HTML Page Routes
 @app.get("/", response_class=HTMLResponse)
 async def serve_storefront():
@@ -230,7 +238,8 @@ async def health_check():
 @app.get("/api/settings")
 async def get_settings():
     settings = db.get_settings()
-    settings.pop("admin_pin", None)
+    for private_key in ("admin_pin", "ntfy_topic", "callmebot_apikey", "callmebot_phone", "telegram_bot_token", "telegram_chat_id"):
+        settings.pop(private_key, None)
     return settings
 
 @app.get("/api/societies")
@@ -243,9 +252,12 @@ async def get_public_banners():
 
 @app.get("/api/categories")
 async def get_categories():
-    res = await asyncio.to_thread(sheet_sync.maybe_sync_if_stale, 15)
-    if res and res.get("changed"):
-        await manager.broadcast({"event": "inventory_updated", "sync": res})
+    if sheet_sync._last_csv_hash == "":
+        res = await asyncio.to_thread(sheet_sync.maybe_sync_if_stale, 15)
+        if res and res.get("changed"):
+            await manager.broadcast({"event": "inventory_updated", "sync": res})
+    else:
+        asyncio.create_task(_background_stale_sheet_sync())
     rows = db.get_categories(active_only=True)
     return [
         {
@@ -264,9 +276,12 @@ async def list_products(
     search: Optional[str] = None,
     available_only: bool = False
 ):
-    res = await asyncio.to_thread(sheet_sync.maybe_sync_if_stale, 15)
-    if res and res.get("changed"):
-        await manager.broadcast({"event": "inventory_updated", "sync": res})
+    if sheet_sync._last_csv_hash == "":
+        res = await asyncio.to_thread(sheet_sync.maybe_sync_if_stale, 15)
+        if res and res.get("changed"):
+            await manager.broadcast({"event": "inventory_updated", "sync": res})
+    else:
+        asyncio.create_task(_background_stale_sheet_sync())
     return db.get_all_products(category=category, search=search, available_only=available_only)
 
 @app.get("/api/products/{product_id}")
@@ -326,11 +341,12 @@ async def place_order(order_req: CreateOrderRequest):
 
     full_order = db.get_order(order_id)
     
-    # Broadcast to admin dispatch feed!
+    # Broadcast to admin dispatch feed and fire mobile/WhatsApp alerts in background!
     await manager.broadcast({
         "event": "new_order",
         "order": full_order
     })
+    asyncio.create_task(asyncio.to_thread(order_alerts.notify_order_placed, full_order))
 
     return {
         "success": True,
@@ -400,6 +416,7 @@ async def set_order_status(order_id: str, payload: StatusUpdateRequest):
         "new_status": payload.status,
         "order": updated_order
     })
+    asyncio.create_task(asyncio.to_thread(order_alerts.notify_order_status_changed, updated_order, payload.status))
 
     return {"success": True, "order": updated_order}
 
@@ -804,6 +821,32 @@ async def webhook_google_sheet_sync():
     res = await asyncio.to_thread(sheet_sync.sync_from_google_sheet, True)
     await manager.broadcast({"event": "inventory_updated", "sync": res})
     return {"success": True, **res}
+
+@app.get("/api/admin/alert-settings")
+async def get_admin_alert_settings():
+    return order_alerts.get_alert_config()
+
+@app.post("/api/admin/alert-settings")
+async def save_admin_alert_settings(payload: AlertSettingsRequest):
+    db.update_setting("ntfy_topic", (payload.ntfy_topic or "").strip())
+    db.update_setting("callmebot_phone", (payload.callmebot_phone or "").strip())
+    db.update_setting("callmebot_apikey", (payload.callmebot_apikey or "").strip())
+    db.update_setting("telegram_bot_token", (payload.telegram_bot_token or "").strip())
+    db.update_setting("telegram_chat_id", (payload.telegram_chat_id or "").strip())
+    return {"success": True, **order_alerts.get_alert_config()}
+
+@app.post("/api/admin/test-alerts")
+async def test_admin_alerts():
+    res = await asyncio.to_thread(order_alerts.send_test_alert)
+    return {"success": True, "results": res}
+
+async def _background_stale_sheet_sync():
+    try:
+        res = await asyncio.to_thread(sheet_sync.maybe_sync_if_stale, 15)
+        if res and res.get("changed"):
+            await manager.broadcast({"event": "inventory_updated", "sync": res})
+    except Exception:
+        pass
 
 async def _google_sheet_sync_loop():
     await asyncio.sleep(1)
