@@ -43,7 +43,7 @@ DEFAULT_BANNERS = [
     {
         "title": "FORTUNATE PRIME & FORTUNE RESIDENCY",
         "subtitle": "Instant Delivery directly to your flat or WhatsApp +91-7835872248",
-        "image_url": "/static/images/banners/banner-3.png",
+        "image_url": "/static/images/banners/banner-3.png?v=20261221_2",
         "badge_text": "INSTANT DELIVERY",
         "link_url": "https://wa.me/917835872248",
         "sort_order": 3,
