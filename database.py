@@ -326,8 +326,12 @@ def init_db():
     cursor.execute("UPDATE store_settings SET value = REPLACE(value, '9717812829', '7835872248') WHERE value LIKE '%9717812829%'")
     cursor.execute("UPDATE banners SET subtitle = REPLACE(subtitle, '9717812829', '7835872248'), link_url = REPLACE(link_url, '9717812829', '7835872248') WHERE subtitle LIKE '%9717812829%' OR link_url LIKE '%9717812829%'")
     cursor.execute(
-        "UPDATE banners SET image_url = ? WHERE image_url = '/static/images/banners/banner-3.png' OR image_url LIKE '%banner-3.png%sv=%'",
-        ("/static/images/banners/banner-3.png?v=20261221_2",),
+        "UPDATE banners SET image_url = ? WHERE image_url = ? OR image_url LIKE ?",
+        (
+            "/static/images/banners/banner-3.png?v=20261221_2",
+            "/static/images/banners/banner-3.png",
+            "%banner-3.png%sv=%",
+        ),
     )
 
     conn.commit()
