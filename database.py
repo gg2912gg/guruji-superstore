@@ -322,6 +322,10 @@ def init_db():
         if "barcode" not in prod_cols:
             cursor.execute("ALTER TABLE products ADD COLUMN barcode TEXT DEFAULT ''")
 
+    # Migrate legacy store phone number to +91-7835872248 across persisted settings & banners
+    cursor.execute("UPDATE settings SET value = REPLACE(value, '9717812829', '7835872248') WHERE value LIKE '%9717812829%'")
+    cursor.execute("UPDATE banners SET subtitle = REPLACE(subtitle, '9717812829', '7835872248'), link_url = REPLACE(link_url, '9717812829', '7835872248') WHERE subtitle LIKE '%9717812829%' OR link_url LIKE '%9717812829%'")
+
     conn.commit()
     conn.close()
 

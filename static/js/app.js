@@ -71,8 +71,8 @@ async function loadStoreSettings() {
       }
     }
 
-    const cleanWa = (state.settings.whatsapp_number || "919717812829").replace(/\D/g, "");
-    const rawPhone = (state.settings.store_phone || "+91-9717812829").trim();
+    const cleanWa = (state.settings.whatsapp_number || "917835872248").replace(/\D/g, "");
+    const rawPhone = (state.settings.store_phone || "+91-7835872248").trim();
     const cleanTel = rawPhone.replace(/\s+/g, "");
 
     const footerWa = document.getElementById("footer-wa-link");
@@ -489,8 +489,8 @@ function renderProducts() {
   }
 
   if (groups.length === 0) {
-    const cleanWa = (state.settings.whatsapp_number || "919717812829").replace(/\D/g, "");
-    const rawPhone = state.settings.store_phone || "+91-9717812829";
+    const cleanWa = (state.settings.whatsapp_number || "917835872248").replace(/\D/g, "");
+    const rawPhone = state.settings.store_phone || "+91-7835872248";
     if (state.products.length === 0) {
       container.innerHTML = `
         <div style="grid-column: 1/-1; text-align: center; padding: 40px 18px; background: white; border-radius: 18px; border: 1px solid #dbe4f0;">

@@ -841,7 +841,7 @@ def sync_from_google_sheet(force: bool = False) -> Dict[str, Any]:
             k = (p["name"].strip().lower(), p["unit"].strip().lower())
             if k in resolved_imgs:
                 continue
-            if p["explicit_image_url"]:
+            if p["explicit_image_url"] and _is_usable_image_url(p["explicit_image_url"]):
                 resolved_imgs[k] = p["explicit_image_url"]
                 continue
             verified_img = lookup_verified_image(p["name"])
@@ -908,7 +908,8 @@ def sync_from_google_sheet(force: bool = False) -> Dict[str, Any]:
             prod_inserts = []
             for p in parsed_products:
                 k = (p["name"].strip().lower(), p["unit"].strip().lower())
-                img_url = p["explicit_image_url"] or resolved_imgs.get(k, "")
+                explicit_ok = p["explicit_image_url"] if _is_usable_image_url(p["explicit_image_url"]) else ""
+                img_url = explicit_ok or resolved_imgs.get(k, "")
                 existing_list = existing_by_key.get(k) or []
                 existing = existing_list.pop(0) if existing_list else None
                 if existing:

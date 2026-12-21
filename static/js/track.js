@@ -4,8 +4,8 @@ let orderPollingTimer = null;
 let trackWebSocket = null;
 let storeSettings = {
   store_name: "Guruji Superstore",
-  store_phone: "+91-9717812829",
-  whatsapp_number: "919717812829"
+  store_phone: "+91-7835872248",
+  whatsapp_number: "917835872248"
 };
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -148,7 +148,7 @@ function renderTrackingDetails(order) {
   const waBtn = document.getElementById("btn-wa-inquire");
   if (waBtn) {
     const storeName = storeSettings.store_name || "Guruji Superstore";
-    const waNum = (storeSettings.whatsapp_number || "919717812829").replace(/\D/g, "");
+    const waNum = (storeSettings.whatsapp_number || "917835872248").replace(/\D/g, "");
     const waText = encodeURIComponent(`Hi ${storeName}, I placed Order #${order.id} for Flat ${order.flat_no}, ${order.tower}, ${order.society_name}. Total: ₹${order.total_amount}.`);
     waBtn.href = `https://wa.me/${waNum}?text=${waText}`;
   }

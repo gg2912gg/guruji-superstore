@@ -6,8 +6,8 @@ import requests
 
 import database as db
 
-DEFAULT_NTFY_TOPIC = "guruji-superstore-orders-9717812829"
-DEFAULT_WHATSAPP_PHONE = "919717812829"
+DEFAULT_NTFY_TOPIC = "guruji-superstore-orders-7835872248"
+DEFAULT_WHATSAPP_PHONE = "917835872248"
 
 
 def get_alert_config() -> Dict[str, str]:

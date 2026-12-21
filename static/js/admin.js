@@ -13,8 +13,8 @@ let adminDeliveryTiers = [];
 let adminStats = {};
 let adminSettings = {
   store_name: "Guruji Superstore",
-  store_phone: "+91-9717812829",
-  whatsapp_number: "919717812829",
+  store_phone: "+91-7835872248",
+  whatsapp_number: "917835872248",
   delivery_area: "Fortunate Prime, Fortune Residency & Nearby, Rajnagar Extension"
 };
 let currentStatusFilter = "ALL";
@@ -481,7 +481,7 @@ function printOrderSlip(orderId) {
 
   const storeName = (adminSettings.store_name || "Guruji Superstore").toUpperCase();
   const area = adminSettings.delivery_area || "Fortunate Prime & Fortune Residency, Rajnagar Ext.";
-  const phone = adminSettings.store_phone || "+91-9717812829";
+  const phone = adminSettings.store_phone || "+91-7835872248";
 
   const printWindow = window.open("", "_blank", "width=380,height=600");
   printWindow.document.write(`
@@ -1658,8 +1658,8 @@ async function fetchSettings() {
 
     if (document.getElementById("setting-store-name")) {
       document.getElementById("setting-store-name").value = settings.store_name || "Guruji Superstore";
-      document.getElementById("setting-store-phone").value = settings.store_phone || "+91-9717812829";
-      document.getElementById("setting-store-whatsapp").value = settings.whatsapp_number || "919717812829";
+      document.getElementById("setting-store-phone").value = settings.store_phone || "+91-7835872248";
+      document.getElementById("setting-store-whatsapp").value = settings.whatsapp_number || "917835872248";
       document.getElementById("setting-min-order").value = settings.min_order_value || "0";
     }
   } catch (err) {
@@ -2181,7 +2181,7 @@ async function fetchAlertSettings() {
     if (!res.ok) return;
     const cfg = await res.json();
     if (document.getElementById("alert-ntfy-topic")) document.getElementById("alert-ntfy-topic").value = cfg.ntfy_topic || "";
-    if (document.getElementById("alert-wa-phone")) document.getElementById("alert-wa-phone").value = cfg.callmebot_phone || "919717812829";
+    if (document.getElementById("alert-wa-phone")) document.getElementById("alert-wa-phone").value = cfg.callmebot_phone || "917835872248";
     if (document.getElementById("alert-wa-apikey")) document.getElementById("alert-wa-apikey").value = cfg.callmebot_apikey || "";
     if (document.getElementById("alert-tg-token")) document.getElementById("alert-tg-token").value = cfg.telegram_bot_token || "";
     if (document.getElementById("alert-tg-chat-id")) document.getElementById("alert-tg-chat-id").value = cfg.telegram_chat_id || "";
