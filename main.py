@@ -180,8 +180,12 @@ class GoogleSheetSyncRequest(BaseModel):
 
 class AlertSettingsRequest(BaseModel):
     ntfy_topic: Optional[str] = ""
+    whatsapp_provider: Optional[str] = "textmebot"
     callmebot_phone: Optional[str] = ""
     callmebot_apikey: Optional[str] = ""
+    textmebot_apikey: Optional[str] = ""
+    greenapi_instance_id: Optional[str] = ""
+    greenapi_token: Optional[str] = ""
     telegram_bot_token: Optional[str] = ""
     telegram_chat_id: Optional[str] = ""
 
@@ -829,8 +833,12 @@ async def get_admin_alert_settings():
 @app.post("/api/admin/alert-settings")
 async def save_admin_alert_settings(payload: AlertSettingsRequest):
     db.update_setting("ntfy_topic", (payload.ntfy_topic or "").strip())
+    db.update_setting("whatsapp_provider", (payload.whatsapp_provider or "textmebot").strip().lower())
     db.update_setting("callmebot_phone", (payload.callmebot_phone or "").strip())
     db.update_setting("callmebot_apikey", (payload.callmebot_apikey or "").strip())
+    db.update_setting("textmebot_apikey", (payload.textmebot_apikey or "").strip())
+    db.update_setting("greenapi_instance_id", (payload.greenapi_instance_id or "").strip())
+    db.update_setting("greenapi_token", (payload.greenapi_token or "").strip())
     db.update_setting("telegram_bot_token", (payload.telegram_bot_token or "").strip())
     db.update_setting("telegram_chat_id", (payload.telegram_chat_id or "").strip())
     return {"success": True, **order_alerts.get_alert_config()}

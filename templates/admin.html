@@ -648,32 +648,16 @@
 
         <form id="alert-settings-form">
           <div style="background: #ecfdf5; border: 1.5px solid #86efac; border-radius: 12px; padding: 12px; margin-bottom: 14px;">
-            <label style="font-weight: 800; color: #166534;">📲 1. Free Mobile App Push Alerts (ntfy App — Instant, Ready Now)</label>
+            <label style="font-weight: 800; color: #166534;">📲 1. Instant Mobile Push App (ntfy — Active Now, Zero Bot Needed!)</label>
             <input type="text" id="alert-ntfy-topic" class="form-input" placeholder="e.g. guruji-superstore-orders-7835872248" style="background: white; margin-top: 6px;">
             <p style="font-size: 11.5px; color: #15803d; margin-top: 6px; line-height: 1.45;">
-              <strong>How to activate (30 sec):</strong> Install the free <strong>ntfy</strong> app (Android Play Store / iPhone App Store) → tap <strong>+</strong> → enter this exact topic name. Works even when the browser is closed!
+              <strong>Easiest &amp; 100% Free (30 sec):</strong> Install the free <strong>ntfy</strong> app (Play Store / App Store) → tap <strong>+</strong> → enter your topic above. No API key or bot needed — rings instantly even when browser is closed!
+              <a id="ntfy-web-open" href="https://ntfy.sh/guruji-superstore-orders-7835872248" target="_blank" style="color: #08254c; font-weight: 800; margin-left: 6px;">Open Live Feed ↗</a>
             </p>
           </div>
 
-          <div style="background: #f0fdf4; border: 1.5px solid #bbf7d0; border-radius: 12px; padding: 12px; margin-bottom: 14px;">
-            <label style="font-weight: 800; color: #0f172a;">💬 2. Free Automatic WhatsApp Alerts (CallMeBot)</label>
-            <div class="form-row-2" style="margin-top: 6px;">
-              <div class="form-group" style="margin-bottom: 0;">
-                <label style="font-size: 11.5px;">WhatsApp Mobile (with 91, no +)</label>
-                <input type="text" id="alert-wa-phone" class="form-input" placeholder="917835872248" style="background: white;">
-              </div>
-              <div class="form-group" style="margin-bottom: 0;">
-                <label style="font-size: 11.5px;">CallMeBot API Key</label>
-                <input type="text" id="alert-wa-apikey" class="form-input" placeholder="Paste API key from CallMeBot" style="background: white;">
-              </div>
-            </div>
-            <p style="font-size: 11.5px; color: #334155; margin-top: 8px; line-height: 1.45;">
-              <strong>1-time WhatsApp activation:</strong> Save <strong>+34 644 71 81 99</strong> on your WhatsApp and send: <code>I allow callmebot to send me messages</code> → paste the numeric API key they reply with above!
-            </p>
-          </div>
-
-          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; margin-bottom: 14px;">
-            <label style="font-weight: 700; color: #334155;">✈️ 3. Optional Telegram Bot Alerts</label>
+          <div style="background: #eff6ff; border: 1.5px solid #93c5fd; border-radius: 12px; padding: 12px; margin-bottom: 14px;">
+            <label style="font-weight: 800; color: #1e3a8a;">✈️ 2. Telegram Bot Alerts (Best Free Chat App Alternative — Never Goes Down)</label>
             <div class="form-row-2" style="margin-top: 6px;">
               <div class="form-group" style="margin-bottom: 0;">
                 <label style="font-size: 11.5px;">Telegram Bot Token</label>
@@ -683,6 +667,59 @@
                 <label style="font-size: 11.5px;">Telegram Chat ID</label>
                 <input type="text" id="alert-tg-chat-id" class="form-input" placeholder="e.g. 987654321" style="background: white;">
               </div>
+            </div>
+            <p style="font-size: 11.5px; color: #1e40af; margin-top: 8px; line-height: 1.45;">
+              <strong>1-time 1-minute setup (100% Free Official API):</strong> Open Telegram → search <strong>@BotFather</strong> → send <code>/newbot</code> → paste Bot Token above → message your new bot once → search <strong>@userinfobot</strong> to copy your numeric Chat ID!
+            </p>
+          </div>
+
+          <div style="background: #f0fdf4; border: 1.5px solid #bbf7d0; border-radius: 12px; padding: 12px; margin-bottom: 14px;">
+            <label style="font-weight: 800; color: #0f172a;">💬 3. WhatsApp Alert Gateway (TextMeBot / Green-API / CallMeBot)</label>
+            <div class="form-row-2" style="margin-top: 6px;">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label style="font-size: 11.5px;">WhatsApp Provider</label>
+                <select id="alert-wa-provider" class="form-select" style="background: white;" onchange="onWaProviderChange()">
+                  <option value="textmebot">TextMeBot (Free API Key — textmebot.com)</option>
+                  <option value="greenapi">Green-API (QR Linked Devices — green-api.com)</option>
+                  <option value="callmebot">CallMeBot (Legacy — +34 644 71 81 99)</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label style="font-size: 11.5px;">WhatsApp Mobile (with 91, no +)</label>
+                <input type="text" id="alert-wa-phone" class="form-input" placeholder="917835872248" style="background: white;">
+              </div>
+            </div>
+
+            <div id="wa-fields-textmebot" style="margin-top: 8px;">
+              <label style="font-size: 11.5px;">TextMeBot API Key</label>
+              <input type="text" id="alert-tmb-apikey" class="form-input" placeholder="Paste API key from textmebot.com email" style="background: white;">
+              <p style="font-size: 11px; color: #334155; margin-top: 5px; line-height: 1.4;">
+                Visit <strong>textmebot.com</strong> → generate free API key by email → link your WhatsApp once → paste API key here.
+              </p>
+            </div>
+
+            <div id="wa-fields-greenapi" style="display: none; margin-top: 8px;">
+              <div class="form-row-2">
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label style="font-size: 11.5px;">Green-API Instance ID</label>
+                  <input type="text" id="alert-ga-instance" class="form-input" placeholder="e.g. 7103999999" style="background: white;">
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label style="font-size: 11.5px;">Green-API Token</label>
+                  <input type="text" id="alert-ga-token" class="form-input" placeholder="Paste apiTokenInstance" style="background: white;">
+                </div>
+              </div>
+              <p style="font-size: 11px; color: #334155; margin-top: 5px; line-height: 1.4;">
+                Create a free Developer sandbox at <strong>green-api.com</strong> → scan QR from WhatsApp <em>Linked Devices</em> → copy Instance ID &amp; Token above (most reliable WhatsApp delivery).
+              </p>
+            </div>
+
+            <div id="wa-fields-callmebot" style="display: none; margin-top: 8px;">
+              <label style="font-size: 11.5px;">CallMeBot API Key</label>
+              <input type="text" id="alert-wa-apikey" class="form-input" placeholder="Paste API key from CallMeBot" style="background: white;">
+              <p style="font-size: 11px; color: #64748b; margin-top: 5px; line-height: 1.4;">
+                Note: CallMeBot (+34 644 71 81 99) frequently goes offline. Use <strong>ntfy</strong>, <strong>Telegram</strong>, <strong>TextMeBot</strong>, or <strong>Green-API</strong> instead for reliable alerts.
+              </p>
             </div>
           </div>
 
@@ -934,6 +971,6 @@
 
   <script src="/static/js/pwa.js?v=20261217_6"></script>
   <script src="/static/js/vendor/html5-qrcode.min.js?v=20261217_6"></script>
-  <script src="/static/js/admin.js?v=20261220_2"></script>
+  <script src="/static/js/admin.js?v=20261221_2"></script>
 </body>
 </html>

@@ -2175,16 +2175,48 @@ async function syncGoogleSheetNow(btn) {
   }
 }
 
+function onWaProviderChange() {
+  const prov = document.getElementById("alert-wa-provider")?.value || "textmebot";
+  const tmb = document.getElementById("wa-fields-textmebot");
+  const ga = document.getElementById("wa-fields-greenapi");
+  const cmb = document.getElementById("wa-fields-callmebot");
+  if (tmb) tmb.style.display = prov === "textmebot" ? "block" : "none";
+  if (ga) ga.style.display = prov === "greenapi" ? "block" : "none";
+  if (cmb) cmb.style.display = prov === "callmebot" ? "block" : "none";
+}
+
+function _buildAlertPayload() {
+  return {
+    ntfy_topic: document.getElementById("alert-ntfy-topic")?.value.trim() || "",
+    whatsapp_provider: document.getElementById("alert-wa-provider")?.value || "textmebot",
+    callmebot_phone: document.getElementById("alert-wa-phone")?.value.trim() || "",
+    callmebot_apikey: document.getElementById("alert-wa-apikey")?.value.trim() || "",
+    textmebot_apikey: document.getElementById("alert-tmb-apikey")?.value.trim() || "",
+    greenapi_instance_id: document.getElementById("alert-ga-instance")?.value.trim() || "",
+    greenapi_token: document.getElementById("alert-ga-token")?.value.trim() || "",
+    telegram_bot_token: document.getElementById("alert-tg-token")?.value.trim() || "",
+    telegram_chat_id: document.getElementById("alert-tg-chat-id")?.value.trim() || ""
+  };
+}
+
 async function fetchAlertSettings() {
   try {
     const res = await fetch("/api/admin/alert-settings");
     if (!res.ok) return;
     const cfg = await res.json();
-    if (document.getElementById("alert-ntfy-topic")) document.getElementById("alert-ntfy-topic").value = cfg.ntfy_topic || "";
+    const topic = cfg.ntfy_topic || "";
+    if (document.getElementById("alert-ntfy-topic")) document.getElementById("alert-ntfy-topic").value = topic;
+    const ntfyLink = document.getElementById("ntfy-web-open");
+    if (ntfyLink && topic) ntfyLink.href = `https://ntfy.sh/${encodeURIComponent(topic)}`;
+    if (document.getElementById("alert-wa-provider")) document.getElementById("alert-wa-provider").value = cfg.whatsapp_provider || "textmebot";
     if (document.getElementById("alert-wa-phone")) document.getElementById("alert-wa-phone").value = cfg.callmebot_phone || "917835872248";
     if (document.getElementById("alert-wa-apikey")) document.getElementById("alert-wa-apikey").value = cfg.callmebot_apikey || "";
+    if (document.getElementById("alert-tmb-apikey")) document.getElementById("alert-tmb-apikey").value = cfg.textmebot_apikey || "";
+    if (document.getElementById("alert-ga-instance")) document.getElementById("alert-ga-instance").value = cfg.greenapi_instance_id || "";
+    if (document.getElementById("alert-ga-token")) document.getElementById("alert-ga-token").value = cfg.greenapi_token || "";
     if (document.getElementById("alert-tg-token")) document.getElementById("alert-tg-token").value = cfg.telegram_bot_token || "";
     if (document.getElementById("alert-tg-chat-id")) document.getElementById("alert-tg-chat-id").value = cfg.telegram_chat_id || "";
+    onWaProviderChange();
   } catch (err) {
     console.error("Failed to fetch alert settings", err);
   }
@@ -2192,13 +2224,7 @@ async function fetchAlertSettings() {
 
 async function saveAlertSettings(e) {
   e.preventDefault();
-  const payload = {
-    ntfy_topic: document.getElementById("alert-ntfy-topic")?.value.trim() || "",
-    callmebot_phone: document.getElementById("alert-wa-phone")?.value.trim() || "",
-    callmebot_apikey: document.getElementById("alert-wa-apikey")?.value.trim() || "",
-    telegram_bot_token: document.getElementById("alert-tg-token")?.value.trim() || "",
-    telegram_chat_id: document.getElementById("alert-tg-chat-id")?.value.trim() || ""
-  };
+  const payload = _buildAlertPayload();
   try {
     const res = await fetch("/api/admin/alert-settings", {
       method: "POST",
@@ -2206,6 +2232,8 @@ async function saveAlertSettings(e) {
       body: JSON.stringify(payload)
     });
     if (res.ok) {
+      const ntfyLink = document.getElementById("ntfy-web-open");
+      if (ntfyLink && payload.ntfy_topic) ntfyLink.href = `https://ntfy.sh/${encodeURIComponent(payload.ntfy_topic)}`;
       alert("Alert settings saved!");
     } else {
       alert("Failed to save alert settings");
@@ -2220,28 +2248,22 @@ async function sendTestOrderAlert(btn) {
   const orig = btn ? btn.innerText : "";
   if (btn) { btn.disabled = true; btn.innerText = "Sending..."; }
   try {
-    // Save current inputs first before testing
     await fetch("/api/admin/alert-settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ntfy_topic: document.getElementById("alert-ntfy-topic")?.value.trim() || "",
-        callmebot_phone: document.getElementById("alert-wa-phone")?.value.trim() || "",
-        callmebot_apikey: document.getElementById("alert-wa-apikey")?.value.trim() || "",
-        telegram_bot_token: document.getElementById("alert-tg-token")?.value.trim() || "",
-        telegram_chat_id: document.getElementById("alert-tg-chat-id")?.value.trim() || ""
-      })
+      body: JSON.stringify(_buildAlertPayload())
     });
     const res = await fetch("/api/admin/test-alerts", { method: "POST" });
     const data = await res.json();
     if (resultEl && data.results) {
       const r = data.results;
+      const waRes = r.whatsapp || r.whatsapp_callmebot || {};
       resultEl.style.display = "block";
       resultEl.innerHTML = `
         <strong>Test Alert Results:</strong><br>
         • Mobile App (ntfy): <strong>${escAdminHtml(r.ntfy?.status || '')}</strong> — ${escAdminHtml(r.ntfy?.detail || '')}<br>
-        • WhatsApp (CallMeBot): <strong>${escAdminHtml(r.whatsapp_callmebot?.status || '')}</strong> — ${escAdminHtml(r.whatsapp_callmebot?.detail || '')}<br>
-        • Telegram: <strong>${escAdminHtml(r.telegram?.status || '')}</strong> — ${escAdminHtml(r.telegram?.detail || '')}
+        • Telegram Bot: <strong>${escAdminHtml(r.telegram?.status || '')}</strong> — ${escAdminHtml(r.telegram?.detail || '')}<br>
+        • WhatsApp Gateway: <strong>${escAdminHtml(waRes.status || '')}</strong> — ${escAdminHtml(waRes.detail || '')}
       `;
     }
   } catch (err) {

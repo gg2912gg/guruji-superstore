@@ -12,13 +12,18 @@ DEFAULT_WHATSAPP_PHONE = "917835872248"
 
 def get_alert_config() -> Dict[str, str]:
     settings = db.get_settings()
+    wa_phone = (
+        settings.get("callmebot_phone") or settings.get("whatsapp_number") or DEFAULT_WHATSAPP_PHONE
+    ).strip()
     return {
         "store_name": (settings.get("store_name") or "Guruji Superstore").strip(),
         "ntfy_topic": (settings.get("ntfy_topic") or DEFAULT_NTFY_TOPIC).strip(),
-        "callmebot_phone": (
-            settings.get("callmebot_phone") or settings.get("whatsapp_number") or DEFAULT_WHATSAPP_PHONE
-        ).strip(),
+        "whatsapp_provider": (settings.get("whatsapp_provider") or "textmebot").strip().lower(),
+        "callmebot_phone": wa_phone,
         "callmebot_apikey": (settings.get("callmebot_apikey") or "").strip(),
+        "textmebot_apikey": (settings.get("textmebot_apikey") or "").strip(),
+        "greenapi_instance_id": (settings.get("greenapi_instance_id") or "").strip(),
+        "greenapi_token": (settings.get("greenapi_token") or "").strip(),
         "telegram_bot_token": (settings.get("telegram_bot_token") or "").strip(),
         "telegram_chat_id": (settings.get("telegram_chat_id") or "").strip(),
     }
@@ -69,10 +74,55 @@ def _send_callmebot_whatsapp(phone: str, apikey: str, message: str) -> Tuple[str
             timeout=10,
         )
         if 200 <= r.status_code < 300:
-            return "sent", "WhatsApp alert sent"
+            return "sent", "WhatsApp alert sent via CallMeBot"
         return "error", f"HTTP {r.status_code}: {r.text[:120]}"
     except Exception as exc:
         return "error", str(exc)
+
+
+def _send_textmebot_whatsapp(phone: str, apikey: str, message: str) -> Tuple[str, str]:
+    clean_phone = "".join(ch for ch in (phone or "") if ch.isdigit())
+    if not clean_phone or not apikey:
+        return "skipped", "TextMeBot API key not configured yet"
+    try:
+        r = requests.get(
+            "https://api.textmebot.com/send.php",
+            params={"recipient": f"+{clean_phone}", "apikey": apikey.strip(), "text": message},
+            timeout=10,
+        )
+        if 200 <= r.status_code < 300 and "error" not in r.text.lower():
+            return "sent", "WhatsApp alert sent via TextMeBot"
+        return "error", f"HTTP {r.status_code}: {r.text[:120]}"
+    except Exception as exc:
+        return "error", str(exc)
+
+
+def _send_greenapi_whatsapp(phone: str, instance_id: str, api_token: str, message: str) -> Tuple[str, str]:
+    clean_phone = "".join(ch for ch in (phone or "") if ch.isdigit())
+    if not clean_phone or not instance_id or not api_token:
+        return "skipped", "Green-API Instance ID / Token not configured yet"
+    try:
+        iid = instance_id.strip()
+        r = requests.post(
+            f"https://api.green-api.com/waInstance{iid}/sendMessage/{api_token.strip()}",
+            json={"chatId": f"{clean_phone}@c.us", "message": message},
+            timeout=10,
+        )
+        if 200 <= r.status_code < 300:
+            return "sent", "WhatsApp alert sent via Green-API"
+        return "error", f"HTTP {r.status_code}: {r.text[:120]}"
+    except Exception as exc:
+        return "error", str(exc)
+
+
+def _send_whatsapp_configured(cfg: Dict[str, str], message: str) -> Tuple[str, str]:
+    provider = (cfg.get("whatsapp_provider") or "textmebot").lower()
+    phone = cfg.get("callmebot_phone", "")
+    if provider == "greenapi":
+        return _send_greenapi_whatsapp(phone, cfg.get("greenapi_instance_id", ""), cfg.get("greenapi_token", ""), message)
+    if provider == "callmebot":
+        return _send_callmebot_whatsapp(phone, cfg.get("callmebot_apikey", ""), message)
+    return _send_textmebot_whatsapp(phone, cfg.get("textmebot_apikey", ""), message)
 
 
 def _send_telegram(bot_token: str, chat_id: str, message: str) -> Tuple[str, str]:
@@ -97,10 +147,11 @@ def _dispatch_all(title: str, message: str, priority: str = "high") -> Dict[str,
     results: Dict[str, Any] = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         f_ntfy = pool.submit(_send_ntfy, cfg["ntfy_topic"], title, message, priority, admin_url)
-        f_wa = pool.submit(_send_callmebot_whatsapp, cfg["callmebot_phone"], cfg["callmebot_apikey"], f"{title}\n\n{message}")
+        f_wa = pool.submit(_send_whatsapp_configured, cfg, f"{title}\n\n{message}")
         f_tg = pool.submit(_send_telegram, cfg["telegram_bot_token"], cfg["telegram_chat_id"], f"{title}\n\n{message}")
         results["ntfy"] = dict(zip(("status", "detail"), f_ntfy.result()))
-        results["whatsapp_callmebot"] = dict(zip(("status", "detail"), f_wa.result()))
+        results["whatsapp"] = dict(zip(("status", "detail"), f_wa.result()))
+        results["whatsapp_callmebot"] = results["whatsapp"]
         results["telegram"] = dict(zip(("status", "detail"), f_tg.result()))
     return results
 

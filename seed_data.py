@@ -145,8 +145,12 @@ def seed():
         "admin_pin": "2607",
         "google_sheet_url": "https://docs.google.com/spreadsheets/d/10LJEhHJc1agKPYHP5uJgPkxEA4NGIvf8Z5a80Eh0Jjg/edit?usp=sharing",
         "ntfy_topic": "guruji-superstore-orders-7835872248",
+        "whatsapp_provider": "textmebot",
         "callmebot_phone": "917835872248",
         "callmebot_apikey": "",
+        "textmebot_apikey": "",
+        "greenapi_instance_id": "",
+        "greenapi_token": "",
         "telegram_bot_token": "",
         "telegram_chat_id": ""
     }
